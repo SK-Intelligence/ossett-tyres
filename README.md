@@ -41,6 +41,7 @@ and in your hosting provider's secret settings in production.
 - `/contact-us` — General enquiry, tyre enquiry, hours, and location
 - `/tyre-enquiry` — Standalone vehicle and tyre availability enquiry form
 - `/order-your-tyres-online` — Tyre availability enquiry
+- `/mot-check` — Free MOT & tax check (DVLA status + DVSA MOT history) via `POST /api/vehicle-check`
 
 The tyre route shows the official TyreScope ecommerce experience only when an
 account-specific `TYRESCOPE_EMBED_URL` has been supplied. Without it, the
@@ -124,6 +125,9 @@ It reports JavaScript errors, broken images and internal links, duplicate IDs, a
 - `PORT` changes the server port from the default `4173`.
 - `DVLA_API_KEY` configures the server-side DVLA Vehicle Enquiry request.
 - `ONEAUTO_API_KEY` configures the server-side One Auto OE tyre-fitment request.
+- `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_SCOPE`, `MOT_TOKEN_URL`
+  configure the DVSA MOT History API (model, MOT history and advisories). When
+  unset, lookups still work and simply omit MOT data.
 - `WEB3FORMS_ACCESS_KEY` supplies the browser-safe Web3Forms public access key
   used for standalone tyre-enquiry email delivery.
 - `OSSETT_CONTACT_EMAIL` changes the general-enquiry email address.

@@ -15,7 +15,7 @@ import unicodedata
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 mimetypes.add_type("image/x-icon", ".ico")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -31,6 +31,7 @@ ROUTES = {
     "/order-your-tyres-online",
     "/blog-post",
     "/blog-post1",
+    "/mot-check",
 }
 
 PUBLIC_FILES = {
@@ -79,6 +80,11 @@ PUBLIC_FILES = {
 }
 
 API_PATH = "/api/dvla"
+CHECK_PATH = "/api/vehicle-check"
+MOT_HOST = "history.mot.api.gov.uk"
+MOT_PATH = "/v1/trade/vehicles/registration/"
+MOT_TOKEN_HOST = "login.microsoftonline.com"
+MAX_MOT_RESPONSE = 512 * 1024
 MAX_REQUEST_BODY = 4096
 MAX_DVLA_RESPONSE = 64 * 1024
 MAX_ONEAUTO_RESPONSE = 512 * 1024
@@ -341,7 +347,7 @@ def normalise_lookup_payload(payload):
     }
 
 
-def read_request_json(handler):
+def read_request_json(handler, normaliser=None):
     """Read a small, uncompressed JSON request body from the handler."""
 
     transfer_encoding = handler.headers.get("Transfer-Encoding", "").strip()
@@ -373,7 +379,7 @@ def read_request_json(handler):
         payload = json.loads(raw.decode("utf-8", errors="strict"))
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         raise ApiError(400, "invalid_request", "Send a valid JSON request.")
-    return normalise_lookup_payload(payload)
+    return (normaliser or normalise_lookup_payload)(payload)
 
 
 def _bounded_response_body(response, limit):
@@ -457,6 +463,61 @@ def sanitize_dvla_response(payload):
     return vehicle
 
 
+DVLA_FIELD_LABELS = (
+    ("make", "Make"),
+    ("colour", "Colour"),
+    ("yearOfManufacture", "Year of manufacture"),
+    ("monthOfFirstRegistration", "First registered"),
+    ("monthOfFirstDvlaRegistration", "First registered with DVLA"),
+    ("engineCapacity", "Engine size (cc)"),
+    ("fuelType", "Fuel type"),
+    ("wheelplan", "Wheelplan"),
+    ("typeApproval", "Type approval"),
+    ("revenueWeight", "Revenue weight (kg)"),
+    ("co2Emissions", "CO2 emissions (g/km)"),
+    ("euroStatus", "Euro status"),
+    ("realDrivingEmissions", "Real driving emissions"),
+    ("taxStatus", "Tax status"),
+    ("taxDueDate", "Tax due"),
+    ("artEndDate", "Additional rate of tax ends"),
+    ("motStatus", "MOT status"),
+    ("motExpiryDate", "MOT expiry"),
+    ("markedForExport", "Marked for export"),
+    ("dateOfLastV5CIssued", "Last V5C issued"),
+    ("automatedVehicle", "Automated vehicle"),
+)
+
+
+def dvla_details(payload):
+    """Return every DVLA field as sanitized [label, value] pairs for the shop's email."""
+
+    if not isinstance(payload, dict):
+        return []
+    labels = dict(DVLA_FIELD_LABELS)
+    keys = [key for key, _ in DVLA_FIELD_LABELS] + sorted(
+        key for key in payload if isinstance(key, str) and key not in labels
+    )
+    details = []
+    for key in keys:
+        if key == "registrationNumber" or key not in payload:
+            continue
+        value = payload[key]
+        if isinstance(value, bool):
+            text = "Yes" if value else "No"
+        elif isinstance(value, (int, float)):
+            text = str(value)
+        else:
+            text = _clean_text(value)
+        if not text:
+            continue
+        label = labels.get(key) or _clean_text(key, 40)
+        if label:
+            details.append([label, text])
+        if len(details) >= 30:
+            break
+    return details
+
+
 def canonical_tyre_size(value):
     if not isinstance(value, str) or len(value) > 48:
         return None
@@ -528,6 +589,151 @@ def _map_dvla_failure(status, retry_after=None):
     raise ApiError(502, "upstream_error", "The tyre service is temporarily unavailable.")
 
 
+_mot_token = {"value": "", "expires": 0.0}
+_mot_token_lock = threading.Lock()
+
+
+def _mot_config():
+    names = ("MOT_CLIENT_ID", "MOT_CLIENT_SECRET", "MOT_API_KEY", "MOT_SCOPE", "MOT_TOKEN_URL")
+    values = {name: os.environ.get(name, "").strip() for name in names}
+    if not all(values.values()):
+        return None
+    token_url = urlsplit(values["MOT_TOKEN_URL"])
+    if token_url.scheme != "https" or token_url.hostname != MOT_TOKEN_HOST:
+        return None
+    values["token_path"] = token_url.path
+    return values
+
+
+def _mot_access_token(config, requester):
+    with _mot_token_lock:
+        if _mot_token["value"] and _mot_token["expires"] > time.monotonic() + 60:
+            return _mot_token["value"]
+    body = urlencode(
+        {
+            "grant_type": "client_credentials",
+            "client_id": config["MOT_CLIENT_ID"],
+            "client_secret": config["MOT_CLIENT_SECRET"],
+            "scope": config["MOT_SCOPE"],
+        }
+    ).encode("ascii")
+    status, _retry, payload = requester(
+        MOT_TOKEN_HOST,
+        "POST",
+        config["token_path"],
+        {"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"},
+        body,
+        64 * 1024,
+    )
+    token = payload.get("access_token") if status == 200 and isinstance(payload, dict) else None
+    if not isinstance(token, str) or not token:
+        return None
+    try:
+        lifetime = max(60, min(int(payload.get("expires_in", 3600)), 86400))
+    except (TypeError, ValueError):
+        lifetime = 3600
+    with _mot_token_lock:
+        _mot_token["value"] = token
+        _mot_token["expires"] = time.monotonic() + lifetime
+    return token
+
+
+def sanitize_mot_response(payload):
+    """Keep the public MOT history fields used by the site and enquiry emails."""
+
+    if not isinstance(payload, dict):
+        return None
+    tests = []
+    for test in (payload.get("motTests") or [])[:20]:
+        if not isinstance(test, dict):
+            continue
+        defects = []
+        for defect in (test.get("defects") or [])[:30]:
+            if not isinstance(defect, dict):
+                continue
+            text = _clean_text(defect.get("text"), 220)
+            if text:
+                defects.append(
+                    {
+                        "type": _clean_text(defect.get("type"), 20) or "NOTE",
+                        "text": text,
+                        "dangerous": defect.get("dangerous") is True,
+                    }
+                )
+        tests.append(
+            {
+                "date": _clean_text(test.get("completedDate"), 10),
+                "result": _clean_text(test.get("testResult"), 20),
+                "expiry": _clean_text(test.get("expiryDate"), 10),
+                "mileage": _clean_text(test.get("odometerValue"), 12),
+                "unit": "km" if test.get("odometerUnit") == "KM" else "miles",
+                "defects": defects,
+            }
+        )
+    return {
+        "model": _clean_text(payload.get("model")),
+        "fuelType": _clean_text(payload.get("fuelType"), 30),
+        "engineSize": _clean_text(payload.get("engineSize"), 10),
+        "firstUsedDate": _clean_text(payload.get("firstUsedDate"), 10),
+        "hasOutstandingRecall": _clean_text(payload.get("hasOutstandingRecall"), 20),
+        "tests": tests,
+    }
+
+
+def lookup_mot(registration, requester=request_upstream_json):
+    """Return sanitized MOT history, or None when unconfigured or unavailable."""
+
+    config = _mot_config()
+    if config is None:
+        return None
+    try:
+        token = _mot_access_token(config, requester)
+        if not token:
+            return None
+        status, _retry, payload = requester(
+            MOT_HOST,
+            "GET",
+            MOT_PATH + quote(registration, safe=""),
+            {
+                "Accept": "application/json",
+                "Authorization": f"Bearer {token}",
+                "X-API-Key": config["MOT_API_KEY"],
+            },
+            None,
+            MAX_MOT_RESPONSE,
+        )
+    except UpstreamError:
+        return None
+    if status != 200:
+        return None
+    return sanitize_mot_response(payload)
+
+
+def mot_details(mot):
+    """Summarise MOT history as [label, value] pairs for the shop's email."""
+
+    if not mot:
+        return []
+    details = []
+    for label, key in (("Model", "model"), ("First used", "firstUsedDate"), ("Outstanding recall", "hasOutstandingRecall")):
+        if mot.get(key):
+            details.append([label, mot[key]])
+    tests = mot.get("tests") or []
+    if tests:
+        latest = tests[0]
+        details.append(["Last MOT", f"{latest.get('date') or 'Unknown'} – {latest.get('result') or 'Unknown'}"])
+        if latest.get("mileage"):
+            details.append(["Mileage at last MOT", f"{latest['mileage']} {latest['unit']}"])
+        tyre_notes = []
+        for test in tests[:2]:
+            for defect in test.get("defects", []):
+                if "tyre" in defect["text"].lower() and defect["text"] not in tyre_notes:
+                    tyre_notes.append(defect["text"])
+        for note in tyre_notes[:5]:
+            details.append(["MOT tyre note", note])
+    return details
+
+
 def lookup_vehicle(payload, requester=request_upstream_json):
     """Fetch and combine sanitized DVLA and OE tyre fitment data."""
 
@@ -564,10 +770,19 @@ def lookup_vehicle(payload, requester=request_upstream_json):
     except UpstreamError:
         raise ApiError(502, "upstream_error", "The tyre service returned invalid data.")
 
+    details = dvla_details(dvla_payload)
+    mot = lookup_mot(registration, requester)
+    if mot and mot.get("model"):
+        vehicle["model"] = mot["model"]
+        details = details[:1] + mot_details(mot)[:1] + details[1:] + mot_details(mot)[1:]
+    elif mot:
+        details = details + mot_details(mot)
+
     if not oneauto_key:
         return {
             "ok": True,
             "dvla": vehicle,
+            "details": details,
             "tyres": {"error": "temporarily_unavailable"},
         }
 
@@ -594,7 +809,76 @@ def lookup_vehicle(payload, requester=request_upstream_json):
         # Vehicle details remain useful when the optional fitment provider is down.
         tyres = {"error": "temporarily_unavailable"}
 
-    return {"ok": True, "dvla": vehicle, "tyres": tyres}
+    return {"ok": True, "dvla": vehicle, "details": details, "tyres": tyres}
+
+
+def normalise_check_payload(payload):
+    """Validate the public vehicle-check request: a registration only."""
+
+    if not isinstance(payload, dict) or set(payload) != {"registrationNumber"}:
+        raise ApiError(400, "invalid_request", "Check the registration and try again.")
+    value = payload["registrationNumber"]
+    if not isinstance(value, str):
+        raise ApiError(400, "invalid_request", "Check the registration and try again.")
+    registration = "".join(unicodedata.normalize("NFKC", value).split()).upper()
+    if not REGISTRATION_PATTERN.fullmatch(registration):
+        raise ApiError(400, "invalid_request", "Check the registration and try again.")
+    return {"registrationNumber": registration}
+
+
+def check_vehicle(payload, requester=request_upstream_json):
+    """Return DVLA tax/MOT status plus MOT history for the public check page."""
+
+    dvla_key = os.environ.get("DVLA_API_KEY", "").strip()
+    if not dvla_key:
+        raise ApiError(503, "service_unavailable", "The vehicle check is unavailable.")
+    registration = payload["registrationNumber"]
+    try:
+        status, retry_after, dvla_payload = requester(
+            DVLA_HOST,
+            "POST",
+            DVLA_PATH,
+            {"Accept": "application/json", "Content-Type": "application/json", "x-api-key": dvla_key},
+            json.dumps({"registrationNumber": registration}, separators=(",", ":")).encode("utf-8"),
+            MAX_DVLA_RESPONSE,
+        )
+    except UpstreamError as error:
+        if error.kind == "timeout":
+            raise ApiError(504, "upstream_timeout", "The vehicle check took too long.")
+        raise ApiError(502, "upstream_error", "The vehicle check is temporarily unavailable.")
+    if status != 200:
+        _map_dvla_failure(status, retry_after)
+    if not isinstance(dvla_payload, dict):
+        raise ApiError(502, "upstream_error", "The vehicle check returned invalid data.")
+
+    def text(key, limit=40):
+        value = dvla_payload.get(key)
+        if isinstance(value, bool):
+            return "Yes" if value else "No"
+        if isinstance(value, (int, float)):
+            return str(value)
+        return _clean_text(value, limit)
+
+    vehicle = {
+        "registration": registration,
+        "make": text("make", 60),
+        "colour": text("colour"),
+        "year": text("yearOfManufacture", 8),
+        "fuelType": text("fuelType"),
+        "engineCapacity": text("engineCapacity", 10),
+        "co2Emissions": text("co2Emissions", 10),
+        "euroStatus": text("euroStatus", 20),
+        "firstRegistered": text("monthOfFirstRegistration", 10),
+        "taxStatus": text("taxStatus"),
+        "taxDueDate": text("taxDueDate", 10),
+        "motStatus": text("motStatus"),
+        "motExpiryDate": text("motExpiryDate", 10),
+        "markedForExport": text("markedForExport", 5),
+        "lastV5CIssued": text("dateOfLastV5CIssued", 10),
+    }
+    if not vehicle["make"]:
+        raise ApiError(502, "upstream_error", "The vehicle check returned invalid data.")
+    return {"ok": True, "vehicle": vehicle, "mot": lookup_mot(registration, requester)}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -645,7 +929,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
         if kind == "api":
-            if public_path == API_PATH:
+            if public_path in {API_PATH, CHECK_PATH}:
                 self._send_method_not_allowed(head_only=head_only)
             else:
                 self._send_api_error(
@@ -685,11 +969,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = normalise_request_path(self.path)
-        if path != API_PATH:
+        if path not in {API_PATH, CHECK_PATH}:
             self._send_api_error(ApiError(404, "not_found", "API route not found."))
             return
+        is_check = path == CHECK_PATH
         try:
-            request_payload = read_request_json(self)
+            request_payload = read_request_json(
+                self, normalise_check_payload if is_check else normalise_lookup_payload
+            )
             client_key = (
                 self.client_address[0]
                 if getattr(self, "client_address", None)
@@ -712,7 +999,9 @@ class Handler(SimpleHTTPRequestHandler):
                         "Please wait before searching for this registration again.",
                         retry_after,
                     )
-                response_payload = lookup_vehicle(request_payload)
+                response_payload = (
+                    check_vehicle(request_payload) if is_check else lookup_vehicle(request_payload)
+                )
             finally:
                 lookup_slots.release()
         except ApiError as error:
@@ -728,7 +1017,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_OPTIONS(self):
         path = normalise_request_path(self.path)
-        if path == API_PATH:
+        if path in {API_PATH, CHECK_PATH}:
             self._send_method_not_allowed()
         else:
             self._send_api_error(ApiError(404, "not_found", "API route not found."))

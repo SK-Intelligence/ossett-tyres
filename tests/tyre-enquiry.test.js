@@ -46,6 +46,7 @@ assert.deepEqual(normalized, {
   vehicleMake: "Ford",
   vehicleColour: "Blue",
   vehicleYear: "2020",
+  vehicleDetails: [],
   frontTyreSize: "225/45R17",
   rearTyreSize: "255/40R17",
   frontQuantity: 2,

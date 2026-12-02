@@ -45,6 +45,7 @@
     ["/", "Home"],
     ["/services", "Services"],
     ["/blog", "Advice"],
+    ["/mot-check", "MOT check"],
     ["/contact-us", "Contact"],
     ["/order-your-tyres-online", "Find tyres"],
   ];
@@ -273,7 +274,7 @@
               )}
             </div>
           </div>
-          <nav class="footer-nav" aria-label="Footer navigation"><h2>Explore</h2><a href="/services">Services</a><a href="/blog">Advice</a><a href="/contact-us">Contact</a><a href="/order-your-tyres-online">Find tyres</a></nav>
+          <nav class="footer-nav" aria-label="Footer navigation"><h2>Explore</h2><a href="/services">Services</a><a href="/blog">Advice</a><a href="/mot-check">MOT &amp; tax check</a><a href="/contact-us">Contact</a><a href="/order-your-tyres-online">Find tyres</a></nav>
           <div class="footer-contact"><h2>Visit the workshop</h2><address>9 Farfield Road<br />Neepsend, Sheffield<br />S3 8AB</address><a href="tel:${phoneHref}">${config.phone}</a><a href="mailto:${config.contactEmail}">${config.contactEmail}</a></div>
           <div class="footer-hours"><h2>Opening hours</h2><p>Mon–Sat <strong>8:30–18:00</strong></p><p>Sunday <strong>9:00–17:00</strong></p><a class="button button-primary" href="/order-your-tyres-online">Check availability</a></div>
           </div>
@@ -344,7 +345,7 @@
           </div>
           <div class="hero-side">
             <div class="hero-media">${sourceMedia("home-workshop", "Blue car being serviced outside Ossett Tyres")}<span class="hero-media-label">9 Farfield Road · Sheffield</span></div>
-            <div class="hero-finder" id="home-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres &amp; send us an enquiry" })}</div>
+            <div class="hero-finder" id="home-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres &amp; send us an enquiry" })}<a class="mot-check-link" href="/mot-check">Free MOT &amp; tax check →</a></div>
           </div>
         </div>
       </section>
@@ -657,6 +658,205 @@
     return pageFrame(path, main, { bodyClass: "not-found-page" });
   }
 
+  function motCheckPage(path) {
+    const main = `<section class="page-masthead dark-section"><div class="content-shell"><p class="eyebrow">Free vehicle check</p><h1>MOT &amp; tax check.</h1><p>Enter a registration to see MOT and tax status, recorded mileage and past MOT results and advisories, straight from DVLA and DVSA records.</p></div></section>
+      <section class="mot-check content-shell" aria-labelledby="mot-check-title">
+        <form class="mot-check-form panel" data-mot-form novalidate>
+          <h2 id="mot-check-title">Check a vehicle</h2>
+          <div class="tyre-form mot-check-fields">
+            <div class="registration-row">
+              <label>Registration<input class="registration-input" name="registration" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="AB12 CDE…" required /></label>
+              <button class="button button-dark tyre-submit" type="submit"><span>Check vehicle</span></button>
+            </div>
+            <p class="form-status" aria-live="polite" data-mot-status></p>
+          </div>
+          <p class="tyre-disclaimer">Free to use. Data comes from DVLA and DVSA and may take a few days to update after a test or tax change.</p>
+        </form>
+        <div class="mot-results" data-mot-results hidden></div>
+      </section>`;
+    return pageFrame(path, main, { bodyClass: "mot-check-page" });
+  }
+
+  function formatUkDate(value) {
+    if (!value) return "";
+    const date = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  }
+
+  function daysUntil(value) {
+    const date = new Date(`${String(value || "").slice(0, 10)}T12:00:00Z`);
+    if (Number.isNaN(date.getTime())) return null;
+    return Math.round((date.getTime() - Date.now()) / 86400000);
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function renderMotResults(container, data) {
+    const v = data.vehicle || {};
+    const mot = data.mot || null;
+    const tests = (mot && mot.tests) || [];
+    container.replaceChildren();
+
+    const title = [v.make, mot && mot.model].filter(Boolean).join(" ");
+    const head = el("header", "mot-results-head");
+    head.append(el("p", "mot-plate", v.registration), el("h2", "", title || "Vehicle found"));
+    head.append(el("p", "", [v.colour, v.year, v.fuelType || (mot && mot.fuelType), v.engineCapacity ? `${v.engineCapacity}cc` : ""].filter(Boolean).join(" · ")));
+    container.append(head);
+
+    const cards = el("div", "mot-status-grid");
+    const card = (label, value, sub, tone) => {
+      const box = el("div", `mot-status-card${tone ? ` is-${tone}` : ""}`);
+      box.append(el("span", "mot-status-label", label), el("strong", "", value || "Unknown"));
+      if (sub) box.append(el("span", "mot-status-sub", sub));
+      cards.append(box);
+    };
+    const motDays = daysUntil(v.motExpiryDate);
+    const motTone = v.motStatus === "Valid" ? (motDays !== null && motDays <= 30 ? "warn" : "good") : v.motStatus === "No details held by DVLA" ? "" : "bad";
+    card("MOT", v.motStatus, v.motExpiryDate
+      ? motDays !== null && motDays >= 0 ? `Expires ${formatUkDate(v.motExpiryDate)} (${motDays} days)` : `Expired ${formatUkDate(v.motExpiryDate)}`
+      : "", motTone);
+    const taxDays = daysUntil(v.taxDueDate);
+    card("Tax", v.taxStatus, v.taxDueDate ? `Due ${formatUkDate(v.taxDueDate)}` : "",
+      v.taxStatus === "Taxed" ? (taxDays !== null && taxDays <= 30 ? "warn" : "good") : v.taxStatus === "SORN" ? "warn" : "bad");
+    const lastMileage = tests.find((test) => test.mileage);
+    card("Last recorded mileage", lastMileage ? `${Number(lastMileage.mileage).toLocaleString("en-GB")} ${lastMileage.unit}` : "Not recorded",
+      lastMileage ? `At MOT on ${formatUkDate(lastMileage.date)}` : "");
+    if (mot && mot.hasOutstandingRecall) {
+      card("Outstanding recall", mot.hasOutstandingRecall, mot.hasOutstandingRecall === "Yes" ? "Contact the manufacturer or a dealer" : "",
+        mot.hasOutstandingRecall === "Yes" ? "bad" : mot.hasOutstandingRecall === "No" ? "good" : "");
+    }
+    container.append(cards);
+
+    const tyreNotes = [];
+    for (const test of tests.slice(0, 2)) {
+      for (const defect of test.defects || []) {
+        if (/tyre/i.test(defect.text) && !tyreNotes.includes(defect.text)) tyreNotes.push(defect.text);
+      }
+    }
+    if (tyreNotes.length) {
+      const alert = el("section", "mot-tyre-alert");
+      alert.append(el("h3", "", "Your recent MOT mentioned your tyres"));
+      const list = el("ul");
+      tyreNotes.slice(0, 6).forEach((note) => list.append(el("li", "", note)));
+      const cta = el("a", "button button-primary", "Get a tyre quote");
+      cta.href = "/tyre-enquiry";
+      alert.append(list, cta);
+      container.append(alert);
+    }
+
+    const facts = [
+      ["First registered", formatUkDate(v.firstRegistered) || (mot && formatUkDate(mot.firstUsedDate))],
+      ["Fuel type", v.fuelType || (mot && mot.fuelType)],
+      ["Engine size", v.engineCapacity ? `${v.engineCapacity}cc` : ""],
+      ["CO2 emissions", v.co2Emissions ? `${v.co2Emissions} g/km` : ""],
+      ["Euro status", v.euroStatus],
+      ["Last V5C issued", formatUkDate(v.lastV5CIssued)],
+      ["Marked for export", v.markedForExport],
+    ].filter(([, value]) => value);
+    if (facts.length) {
+      const section = el("section", "mot-facts panel");
+      section.append(el("h3", "", "Vehicle details"));
+      const dl = el("dl");
+      facts.forEach(([label, value]) => dl.append(el("dt", "", label), el("dd", "", value)));
+      section.append(dl);
+      container.append(section);
+    }
+
+    const history = el("section", "mot-history");
+    history.append(el("h3", "", "MOT history"));
+    if (!tests.length) {
+      history.append(el("p", "", mot ? "No MOT tests are recorded yet. Cars usually need their first MOT three years after registration." : "MOT history is unavailable right now."));
+    }
+    tests.forEach((test) => {
+      const item = el("article", `mot-test${test.result === "PASSED" ? " is-pass" : " is-fail"}`);
+      const top = el("div", "mot-test-top");
+      top.append(
+        el("strong", "", formatUkDate(test.date)),
+        el("span", "mot-badge", test.result === "PASSED" ? "Pass" : test.result === "FAILED" ? "Fail" : test.result || "Unknown"),
+        el("span", "mot-test-mileage", test.mileage ? `${Number(test.mileage).toLocaleString("en-GB")} ${test.unit}` : "Mileage not recorded"),
+      );
+      item.append(top);
+      if (test.defects && test.defects.length) {
+        const list = el("ul", "mot-defects");
+        test.defects.forEach((defect) => {
+          const li = el("li", /tyre/i.test(defect.text) ? "is-tyre" : "");
+          const kind = { ADVISORY: "Advisory", MINOR: "Minor", MAJOR: "Major", DANGEROUS: "Dangerous", FAIL: "Fail", PRS: "Fixed at test", USER_ENTERED: "Note" }[defect.type] || defect.type;
+          li.append(el("span", "mot-defect-type", defect.dangerous ? "Dangerous" : kind), document.createTextNode(` ${defect.text}`));
+          list.append(li);
+        });
+        item.append(list);
+      } else {
+        item.append(el("p", "mot-test-clean", "No advisories or defects recorded."));
+      }
+      history.append(item);
+    });
+    container.append(history);
+
+    const cta = el("section", "mot-cta panel");
+    cta.append(el("h3", "", "Need tyres, a repair or a service?"), el("p", "", "Send Ossett Tyres an enquiry with this registration and we'll get back to you about availability and pricing."));
+    const enquire = el("a", "button button-dark", "Send an enquiry");
+    enquire.href = "/tyre-enquiry";
+    const call = el("a", "text-link", `Call ${config.phone}`);
+    call.href = `tel:${phoneHref}`;
+    cta.append(enquire, call);
+    container.append(cta);
+    container.hidden = false;
+  }
+
+  async function submitMotForm(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = form.querySelector("[data-mot-status]");
+    const results = document.querySelector("[data-mot-results]");
+    const button = form.querySelector('button[type="submit"]');
+    const input = form.elements.namedItem("registration");
+    const registration = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!registration) {
+      input.setCustomValidity("Enter a registration.");
+      input.reportValidity();
+      return;
+    }
+    input.setCustomValidity("");
+    button.disabled = true;
+    status.className = "form-status";
+    status.textContent = "Checking DVLA and DVSA records…";
+    try {
+      const response = await fetch("/api/vehicle-check", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ registrationNumber: registration }),
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        status.className = "form-status is-error";
+        status.textContent = response.status === 400
+          ? "We couldn't find that registration. Check it and try again."
+          : response.status === 429
+            ? "Please wait a few seconds before checking again."
+            : "The vehicle check is unavailable right now. Please try again shortly.";
+        results.hidden = true;
+        return;
+      }
+      status.className = "form-status";
+      status.textContent = "";
+      renderMotResults(results, data);
+      results.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    } catch (error) {
+      status.className = "form-status is-error";
+      status.textContent = "The vehicle check is unavailable right now. Please try again shortly.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   const routes = {
     "/": homePage,
     "/services": servicesPage,
@@ -664,6 +864,7 @@
     "/contact-us": contactPage,
     "/tyre-enquiry": tyreEnquiryPage,
     "/order-your-tyres-online": orderPage,
+    "/mot-check": motCheckPage,
   };
 
   function setDocumentTitle(path) {
@@ -674,6 +875,7 @@
       "/contact-us": "Contact Ossett Tyres",
       "/tyre-enquiry": "Request Tyre Availability & Pricing | Ossett Tyres",
       "/order-your-tyres-online": "Find Tyres in Sheffield | Ossett Tyres",
+      "/mot-check": "Free MOT & Tax Check | Ossett Tyres",
     };
     document.title = titles[path] || (articles[path] ? `${articles[path].title} | Ossett Tyres` : "Page not found | Ossett Tyres");
   }
@@ -686,6 +888,7 @@
       "/contact-us": "Contact Ossett Tyres in Neepsend, Sheffield for tyre fitting, puncture repairs and car servicing.",
       "/tyre-enquiry": "Send Ossett Tyres your vehicle and tyre requirements to request availability, pricing and fitting information.",
       "/order-your-tyres-online": "Find suitable tyres for your vehicle and arrange fitting with Ossett Tyres in Sheffield.",
+      "/mot-check": "Free MOT and tax check: see MOT status, tax status, mileage history and past MOT advisories for any UK registration.",
     };
     const description = document.querySelector('meta[name="description"]');
     if (description) description.content = descriptions[path] || "Ossett Tyres in Sheffield.";
@@ -765,6 +968,7 @@
     document.querySelector("[data-cookie-decline]")?.addEventListener("click", () => dismissCookies("declined"));
 
     document.querySelector("[data-contact-form]")?.addEventListener("submit", submitContactForm);
+    document.querySelector("[data-mot-form]")?.addEventListener("submit", submitMotForm);
     const tyreLookupForm = document.querySelector("[data-tyre-form]");
     tyreLookupForm?.addEventListener("submit", submitTyreForm);
     tyreLookupForm?.querySelectorAll("input").forEach((input) => {
@@ -880,8 +1084,9 @@
           .filter((value) => value !== null && value !== "")
           .map(String);
       vehicle = manual
-        ? { make: "", colour: "", year: "" }
+        ? { make: "", colour: "", year: "", details: [] }
         : {
+          details: result.vehicle.details || [],
           make: result.vehicle.make == null ? "" : String(result.vehicle.make),
           colour: result.vehicle.colour == null ? "" : String(result.vehicle.colour),
           year: result.vehicle.year == null ? "" : String(result.vehicle.year),
@@ -1081,6 +1286,7 @@
         vehicleMake: vehicle.make,
         vehicleColour: vehicle.colour,
         vehicleYear: vehicle.year,
+        vehicleDetails: vehicle.details || [],
         frontTyreSize: frontManual.trim() || frontSelect.value,
         rearTyreSize: rearManual.trim() || rearSelect.value,
         frontQuantity: form.elements.namedItem("frontQuantity").value,
@@ -1369,6 +1575,9 @@
         `Phone: ${values.phone}`,
         `Registration: ${values.registration}`,
         `Vehicle: ${vehicle || "Not found by lookup"}`,
+        ...(result && result.vehicle.details && result.vehicle.details.length
+          ? ["", "DVLA details", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`), ""]
+          : []),
         `Tyre sizes: ${sizes.length ? sizes.join(", ") : "Not available from lookup – confirm with customer"}`,
       ].join("\n"),
     );

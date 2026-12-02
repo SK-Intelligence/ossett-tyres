@@ -78,6 +78,11 @@
     const vehicleMake = cleanText(input.vehicleMake, 80);
     const vehicleColour = cleanText(input.vehicleColour, 40);
     const vehicleYear = cleanText(input.vehicleYear, 8);
+    const vehicleDetails = (Array.isArray(input.vehicleDetails) ? input.vehicleDetails : [])
+      .filter((pair) => Array.isArray(pair) && pair.length === 2)
+      .slice(0, 30)
+      .map(([label, value]) => [cleanText(label, 40), cleanText(value, 80)])
+      .filter(([label, value]) => label && value);
     const frontTyreSize = normalizeTyreSize(input.frontTyreSize);
     const rearTyreSize = normalizeTyreSize(input.rearTyreSize);
     const frontQuantity = integerQuantity(input.frontQuantity, "frontQuantity");
@@ -153,6 +158,7 @@
       vehicleMake,
       vehicleColour,
       vehicleYear,
+      vehicleDetails,
       frontTyreSize,
       rearTyreSize,
       frontQuantity,
@@ -207,6 +213,9 @@
       "Vehicle",
       `Registration: ${payload.registration}`,
       `Details: ${vehicle}`,
+      ...(payload.vehicleDetails && payload.vehicleDetails.length
+        ? ["", "DVLA details", ...payload.vehicleDetails.map(([label, value]) => `${label}: ${value}`)]
+        : []),
       "",
       "Tyres requested",
       ...(!payload.frontTyreSize && !payload.rearTyreSize && !payload.frontQuantity && !payload.rearQuantity

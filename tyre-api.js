@@ -401,9 +401,15 @@
             ok: true,
             vehicle: {
               status: "found",
-              make: scalar(parsed.body.dvla.make),
+              make: [scalar(parsed.body.dvla.make), scalar(parsed.body.dvla.model)].filter(Boolean).join(" ") || null,
               colour: scalar(parsed.body.dvla.colour),
               year: scalar(parsed.body.dvla.yearOfManufacture),
+              details: Array.isArray(parsed.body.details)
+                ? parsed.body.details
+                  .filter((pair) => Array.isArray(pair) && pair.length === 2)
+                  .slice(0, 30)
+                  .map(([label, value]) => [String(label).slice(0, 40), String(value).slice(0, 80)])
+                : [],
             },
             fitment: classifyFitment(parsed.body.tyres),
           };

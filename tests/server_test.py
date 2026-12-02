@@ -124,6 +124,7 @@ class HandlerTests(unittest.TestCase):
                 "/order-your-tyres-online",
                 "/blog-post",
                 "/blog-post1",
+                "/mot-check",
             },
         )
 
@@ -549,6 +550,11 @@ class LookupTests(unittest.TestCase):
             {
                 "ok": True,
                 "dvla": {"make": "FORD", "colour": "BLUE", "yearOfManufacture": 2020},
+                "details": [
+                    ["Make", "FORD"],
+                    ["Colour", "BLUE"],
+                    ["Year of manufacture", "2020"],
+                ],
                 "tyres": {"fitments": [{"front": "225/45R17", "rear": "255/40R17"}]},
             },
         )
