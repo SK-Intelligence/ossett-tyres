@@ -128,6 +128,10 @@ It reports JavaScript errors, broken images and internal links, duplicate IDs, a
 - `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_SCOPE`, `MOT_TOKEN_URL`
   configure the DVSA MOT History API (model, MOT history and advisories). When
   unset, lookups still work and simply omit MOT data.
+- `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, default `gemini-flash-latest`)
+  enables AI-suggested common tyre sizes from make, model, year, engine and
+  fuel when no fitment data is available. Suggestions are validated as real
+  tyre sizes, labelled as estimates, and cached; when unset, nothing changes.
 - `WEB3FORMS_ACCESS_KEY` supplies the browser-safe Web3Forms public access key
   used for standalone tyre-enquiry email delivery.
 - `OSSETT_CONTACT_EMAIL` changes the general-enquiry email address.

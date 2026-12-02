@@ -1578,7 +1578,7 @@
         ...(result && result.vehicle.details && result.vehicle.details.length
           ? ["", "DVLA details", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`), ""]
           : []),
-        `Tyre sizes: ${sizes.length ? sizes.join(", ") : "Not available from lookup – confirm with customer"}`,
+        `Suggested tyre sizes: ${sizes.length ? `${sizes.join(", ")} (estimate – confirm with customer)` : "Not available – confirm with customer"}`,
       ].join("\n"),
     );
 
@@ -1600,7 +1600,7 @@
       status.append(heading, document.createElement("br"));
     }
     if (sizes.length) {
-      status.append(document.createTextNode(`Possible sizes: ${sizes.join(", ")}.`), document.createElement("br"));
+      status.append(document.createTextNode(`Common sizes for this car: ${sizes.join(", ")} — please check your tyre sidewall.`), document.createElement("br"));
     }
     status.append(document.createTextNode(`Thanks — your enquiry has been sent. We'll call you on ${values.phone} about stock and pricing.`));
   }
