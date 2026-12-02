@@ -157,7 +157,7 @@ def validate_all_routes(browser):
             page.goto(f"{MISSING_BASE_URL}/order-your-tyres-online", wait_until="networkidle")
             assert page.locator('[data-tyrescope-state="unavailable"]').count() == 1
             assert page.locator("[data-tyrescope-fallback]").is_visible()
-            assert page.get_by_role("button", name="Check availability").is_visible()
+            assert page.get_by_role("button", name="Send enquiry").is_visible()
         context.close()
     assert not errors, "\n".join(errors)
 
@@ -202,7 +202,7 @@ def validate_configured_and_error_states(browser):
     )
     page.locator('[data-tyrescope-state="error"]').wait_for()
     assert page.locator("[data-tyrescope-fallback]").is_visible()
-    assert page.get_by_role("button", name="Check availability").is_visible()
+    assert page.get_by_role("button", name="Send enquiry").is_visible()
     assert_no_overflow(page, "TyreScope error fallback at 390px")
     page.screenshot(path=OUTPUT / "error" / "order-390.png", full_page=True)
     context.close()

@@ -58,10 +58,14 @@ assert.deepEqual(normalized, {
 assert.equal(enquiry.normalizeTyreSize("245 / 35 ZR 18"), "245/35ZR18");
 assert.equal(enquiry.normalizeTyreSize("999/10R99"), "");
 
+// Tyre details are optional.
+assert.doesNotThrow(() => enquiry.normalizeEnquiryInput({
+  ...validInput, frontTyreSize: "", rearTyreSize: "", frontQuantity: 0, rearQuantity: 0,
+}));
+
 for (const [change, field] of [
-  [{ frontQuantity: 0, rearQuantity: 0 }, "frontQuantity"],
   [{ frontQuantity: 1, frontTyreSize: "not a tyre" }, "frontTyreSize"],
-  [{ rearQuantity: 1, rearTyreSize: "" }, "rearTyreSize"],
+  [{ rearTyreSize: "nonsense" }, "rearTyreSize"],
   [{ email: "invalid" }, "email"],
   [{ website: "https://spam.example" }, "website"],
   [{ budgetTier: "Luxury" }, "budgetTier"],

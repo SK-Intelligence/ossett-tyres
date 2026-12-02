@@ -344,7 +344,7 @@
           </div>
           <div class="hero-side">
             <div class="hero-media">${sourceMedia("home-workshop", "Blue car being serviced outside Ossett Tyres")}<span class="hero-media-label">9 Farfield Road · Sheffield</span></div>
-            <div class="hero-finder" id="home-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres for your vehicle" })}</div>
+            <div class="hero-finder" id="home-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres &amp; send us an enquiry" })}</div>
           </div>
         </div>
       </section>
@@ -456,17 +456,17 @@
 
   function tyreForm({ compact = false, heading = "Check tyre availability & pricing" } = {}) {
     return `<section class="tyre-check ${compact ? "tyre-check-compact" : ""}" aria-labelledby="tyre-check-title">
-      <p class="eyebrow">Registration lookup</p><h2 id="tyre-check-title">${heading}</h2>
+      <p class="eyebrow">Tyre enquiry · Registration lookup</p><h2 id="tyre-check-title">${heading}</h2>
       <form class="tyre-form" data-tyre-form aria-describedby="tyre-data-use" novalidate>
         <label>Name<input name="name" type="text" autocomplete="name" placeholder="Full name…" maxlength="80" required /></label>
         <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="07xxx xxxxxx…" maxlength="25" required /></label>
         <div class="registration-row">
           <label>Registration<input class="registration-input" name="registration" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="AB12 CDE…" required /></label>
-          <button class="button button-dark tyre-submit" type="submit"><span>Check availability</span></button>
+          <button class="button button-dark tyre-submit" type="submit"><span>Send enquiry</span></button>
         </div>
         <p class="form-status" aria-live="polite" data-tyre-status></p>
       </form>
-      <p class="tyre-disclaimer" id="tyre-data-use">We use these details to check fitment and contact you about stock and pricing. Tyre sizes shown are third-party fitment data. Please verify on the tyre sidewall or door-jamb sticker.</p>
+      <p class="tyre-disclaimer" id="tyre-data-use">Don't know your tyre size? No problem — we'll work it out from your registration and contact you about stock and pricing.</p>
     </section>`;
   }
 
@@ -506,7 +506,7 @@
     const main = `<section class="enquiry-masthead dark-section">
       <div class="content-shell enquiry-masthead-layout">
         <div><p class="eyebrow">Tyre availability enquiry</p><h1>Tell us exactly<br />what you need.</h1></div>
-        <div class="enquiry-masthead-copy"><p>Check your vehicle, confirm the tyre sizes and send the workshop one complete request. We’ll come back to you with availability and pricing.</p><ul><li>No payment is taken</li><li>Fitment checked by the workshop</li><li>Budget through to premium options</li></ul></div>
+        <div class="enquiry-masthead-copy"><p>Check your vehicle, add your tyre sizes if you know them and send the workshop one complete request. We’ll come back to you with availability and pricing.</p><ul><li>No payment is taken</li><li>Fitment checked by the workshop</li><li>Budget through to premium options</li></ul></div>
       </div>
     </section>
     <section class="enquiry-workbench content-shell" aria-labelledby="enquiry-form-title">
@@ -535,13 +535,13 @@
             <button class="button button-dark enquiry-lookup" type="button" data-enquiry-lookup><span>Find vehicle</span></button>
           </div>
           <p class="form-status enquiry-lookup-status" data-enquiry-lookup-status role="status" aria-live="polite"></p>
-          <button class="enquiry-manual-link" type="button" data-enquiry-manual hidden>Continue by entering tyre sizes manually</button>
+          <button class="enquiry-manual-link" type="button" data-enquiry-manual hidden>Continue without the lookup</button>
         </fieldset>
 
         <fieldset class="enquiry-step" data-enquiry-step="2" hidden disabled>
           <legend><span>Step 2</span></legend><h2>Choose tyre details</h2>
           <div class="vehicle-confirmation" data-enquiry-vehicle-summary role="status"></div>
-          <p class="enquiry-step-intro" data-enquiry-fitment-note>Choose a suggested size or enter the size printed on your tyre sidewall.</p>
+          <p class="enquiry-step-intro" data-enquiry-fitment-note>Choose a suggested size or enter the size printed on your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.</p>
           <div class="tyre-axle-grid">
             <section class="tyre-axle" aria-labelledby="front-tyre-heading">
               <div class="tyre-axle-heading"><span>Front axle</span><h3 id="front-tyre-heading">Front tyres</h3></div>
@@ -568,7 +568,7 @@
           <p class="enquiry-step-intro">Add an email address and any fitting preferences. Ossett Tyres will use these details to review and respond to this enquiry.</p>
           <label>Email address<input name="email" type="email" autocomplete="email" spellcheck="false" maxlength="254" placeholder="you@example.com…" required /></label>
           <label>Notes <span class="label-note">Optional</span><textarea name="notes" rows="4" autocomplete="off" maxlength="1000" placeholder="Preferred fitting day, time or anything else we should know…"></textarea></label>
-          <p class="enquiry-safety-note">Tyre sizes are supplied by third-party fitment data. Check the size printed on the tyre sidewall or door-jamb sticker before sending.</p>
+          <p class="enquiry-safety-note">Not sure of your tyre size or how many you need? No problem — send the enquiry anyway and we'll work it out from your registration.</p>
           <p class="enquiry-privacy">Your contact and vehicle details are sent to Ossett Tyres through Web3Forms so we can answer this enquiry. <a href="https://web3forms.com/privacy" target="_blank" rel="noopener noreferrer" aria-label="Read the Web3Forms privacy policy (opens in a new tab)">Read the Web3Forms privacy policy</a>.</p>
           <button class="button button-primary enquiry-send" type="submit"><span>Send tyre enquiry</span></button>
           <p class="form-status enquiry-submit-status" data-enquiry-submit-status role="status" aria-live="polite"></p>
@@ -598,7 +598,7 @@
           <p class="form-status" aria-live="polite" data-contact-status></p>
         </form>
       </section>
-      <div class="content-shell contact-tyre-check" id="contact-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres for your vehicle" })}</div>
+      <div class="content-shell contact-tyre-check" id="contact-tyre-finder">${tyreForm({ compact: true, heading: "Find tyres &amp; send us an enquiry" })}</div>
       ${locationSection("contact")}`;
     return pageFrame(path, main, { bodyClass: "contact-page" });
   }
@@ -900,11 +900,11 @@
 
       const fitmentNote = form.querySelector("[data-enquiry-fitment-note]");
       if (manual) {
-        fitmentNote.textContent = "Enter the exact sizes printed on the tyre sidewall or door-jamb sticker.";
+        fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else if (result.fitment.status === "available") {
-        fitmentNote.textContent = "Suggested OE sizes were found. Confirm them against the tyre sidewall or door-jamb sticker.";
+        fitmentNote.textContent = "Suggested sizes were found. Confirm them against the tyre sidewall if you can. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else {
-        fitmentNote.textContent = "Vehicle details were found, but suggested sizes were unavailable. Enter the sizes manually.";
+        fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       }
       showDetailSteps();
       lookupStatus.className = "form-status enquiry-lookup-status is-success";
@@ -934,8 +934,8 @@
       if (!tyreClient) {
         showLookupError(
           tyreConfigError
-            ? "Vehicle lookup is unavailable. Continue by entering the tyre sizes manually."
-            : "Vehicle lookup did not load. Continue by entering the tyre sizes manually.",
+            ? "Vehicle lookup is unavailable. You can still continue below."
+            : "Vehicle lookup did not load. You can still continue below.",
         );
         return;
       }
@@ -987,7 +987,7 @@
         if (error && error.code === "TIMEOUT") message = "The lookup took too long. Try again or continue manually.";
         if (error && error.code === "RATE_LIMIT") message = "Too many searches were made. Wait briefly or continue manually.";
         if (error && ["SERVER_ERROR", "NETWORK_ERROR", "MALFORMED_RESPONSE"].includes(error.code)) {
-          message = "Vehicle lookup is temporarily unavailable. Continue by entering the tyre sizes manually.";
+          message = "We couldn't check the vehicle just now. You can still continue below.";
         }
         showLookupError(message);
       } finally {

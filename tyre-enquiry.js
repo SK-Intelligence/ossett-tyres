@@ -118,20 +118,15 @@
         field: "registration",
       });
     }
-    if (frontQuantity + rearQuantity < 1) {
-      throw new EnquiryError("Request at least one front or rear tyre.", {
-        code: "INVALID_INPUT",
-        field: "frontQuantity",
-      });
-    }
-    if (frontQuantity > 0 && !frontTyreSize) {
-      throw new EnquiryError("Choose or enter the front tyre size.", {
+    // Tyre details are optional: customers who are not sure can leave them blank.
+    if (cleanText(input.frontTyreSize, 32) && !frontTyreSize) {
+      throw new EnquiryError("Check the front tyre size, or leave it blank if you're not sure.", {
         code: "INVALID_INPUT",
         field: "frontTyreSize",
       });
     }
-    if (rearQuantity > 0 && !rearTyreSize) {
-      throw new EnquiryError("Choose or enter the rear tyre size.", {
+    if (cleanText(input.rearTyreSize, 32) && !rearTyreSize) {
+      throw new EnquiryError("Check the rear tyre size, or leave it blank if you're not sure.", {
         code: "INVALID_INPUT",
         field: "rearTyreSize",
       });
@@ -214,8 +209,12 @@
       `Details: ${vehicle}`,
       "",
       "Tyres requested",
-      `Front: ${payload.frontTyreSize || "None"} (x${payload.frontQuantity})`,
-      `Rear: ${payload.rearTyreSize || "None"} (x${payload.rearQuantity})`,
+      ...(!payload.frontTyreSize && !payload.rearTyreSize && !payload.frontQuantity && !payload.rearQuantity
+        ? ["Customer isn't sure of tyre details – please confirm from the registration."]
+        : [
+            `Front: ${payload.frontTyreSize || "Not sure"} (x${payload.frontQuantity || "not given"})`,
+            `Rear: ${payload.rearTyreSize || "Not sure"} (x${payload.rearQuantity || "not given"})`,
+          ]),
       `Budget range: ${payload.budgetTier || "Any"}`,
       `Preferred brand: ${payload.preferredBrand}`,
       "",
