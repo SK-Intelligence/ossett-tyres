@@ -546,13 +546,13 @@
           <div class="tyre-axle-grid">
             <section class="tyre-axle" aria-labelledby="front-tyre-heading">
               <div class="tyre-axle-heading"><span>Front axle</span><h3 id="front-tyre-heading">Front tyres</h3></div>
-              <label>Suggested size<select name="frontTyreSelect" data-enquiry-front-select><option value="">Enter manually below</option></select></label>
+              <label>Suggested size<select name="frontTyreSelect" data-enquiry-front-select><option value="">Not sure / enter manually below</option></select></label>
               <label>Manual tyre size<input name="frontTyreManual" inputmode="text" autocomplete="off" maxlength="32" placeholder="e.g. 225/40 R18…" /></label>
               <label>Quantity<input name="frontQuantity" type="number" inputmode="numeric" autocomplete="off" min="0" max="4" step="1" value="0" required /></label>
             </section>
             <section class="tyre-axle" aria-labelledby="rear-tyre-heading">
               <div class="tyre-axle-heading"><span>Rear axle</span><h3 id="rear-tyre-heading">Rear tyres</h3></div>
-              <label>Suggested size<select name="rearTyreSelect" data-enquiry-rear-select><option value="">Enter manually below</option></select></label>
+              <label>Suggested size<select name="rearTyreSelect" data-enquiry-rear-select><option value="">Not sure / enter manually below</option></select></label>
               <label>Manual tyre size<input name="rearTyreManual" inputmode="text" autocomplete="off" maxlength="32" placeholder="e.g. 245/35 R18…" /></label>
               <label>Quantity<input name="rearQuantity" type="number" inputmode="numeric" autocomplete="off" min="0" max="4" step="1" value="0" required /></label>
             </section>
@@ -1070,11 +1070,10 @@
     };
 
     const setSelectOptions = (select, values) => {
-      select.replaceChildren(new Option("Enter manually below", ""));
-      for (const value of [...new Set(values.filter(Boolean))]) {
-        select.add(new Option(value, value));
-      }
-      if (select.options.length === 2) select.selectedIndex = 1;
+      select.replaceChildren(new Option("Not sure / enter manually below", ""));
+      [...new Set(values.filter(Boolean))].forEach((value, index) => {
+        select.add(new Option(index === 0 ? `${value} (most likely)` : value, value));
+      });
     };
 
     const showVehicle = (result, registration, manual = false) => {
@@ -1107,7 +1106,7 @@
       if (manual) {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else if (result.fitment.status === "available") {
-        fitmentNote.textContent = "Suggested sizes were found. Confirm them against the tyre sidewall if you can. Not sure? That's fine — leave it blank and we'll sort it out for you.";
+        fitmentNote.textContent = "We've listed the most likely sizes for this car — pick one if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       }
@@ -1578,7 +1577,7 @@
         ...(result && result.vehicle.details && result.vehicle.details.length
           ? ["", "DVLA details", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`), ""]
           : []),
-        `Suggested tyre sizes: ${sizes.length ? `${sizes.join(", ")} (estimate – confirm with customer)` : "Not available – confirm with customer"}`,
+        `Suggested tyre size: ${sizes.length ? `${sizes[0]}${sizes.length > 1 ? ` (others possible: ${sizes.slice(1).join(", ")})` : ""} – estimate, confirm with customer` : "Not available – confirm with customer"}`,
       ].join("\n"),
     );
 
@@ -1600,7 +1599,10 @@
       status.append(heading, document.createElement("br"));
     }
     if (sizes.length) {
-      status.append(document.createTextNode(`Common sizes for this car: ${sizes.join(", ")} — please check your tyre sidewall.`), document.createElement("br"));
+      status.append(
+        document.createTextNode(`Most likely tyre size: ${sizes[0]}.${sizes.length > 1 ? ` Other possible sizes: ${sizes.slice(1).join(", ")}.` : ""} Please check your tyre sidewall.`),
+        document.createElement("br"),
+      );
     }
     status.append(document.createTextNode(`Thanks — your enquiry has been sent. We'll call you on ${values.phone} about stock and pricing.`));
   }

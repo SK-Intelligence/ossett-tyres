@@ -107,7 +107,7 @@ class TyreSuggestionTests(unittest.TestCase):
         with patch.dict("os.environ", env, clear=True):
             result = lookup_vehicle({"registrationNumber": "AB12CDE", "customerName": "A", "customerPhone": "07000000000"}, requester=requester)
         self.assertEqual(result["tyres"], {"fitments": [{"front": "205/55R16", "rear": "205/55R16"}]})
-        self.assertIn(["Suggested tyre sizes (AI estimate – confirm)", "205/55R16"], result["details"])
+        self.assertIn(["Tyre size – AI best guess (confirm)", "205/55R16"], result["details"])
 
 
 if __name__ == "__main__":
