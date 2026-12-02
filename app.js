@@ -718,7 +718,7 @@
       cards.append(box);
     };
     const motDays = daysUntil(v.motExpiryDate);
-    const motTone = v.motStatus === "Valid" ? (motDays !== null && motDays <= 30 ? "warn" : "good") : v.motStatus === "No details held by DVLA" ? "" : "bad";
+    const motTone = v.motStatus === "Valid" ? (motDays !== null && motDays <= 90 ? "warn" : "good") : v.motStatus === "No details held by DVLA" ? "" : "bad";
     card("MOT", v.motStatus, v.motExpiryDate
       ? motDays !== null && motDays >= 0 ? `Expires ${formatUkDate(v.motExpiryDate)} (${motDays} days)` : `Expired ${formatUkDate(v.motExpiryDate)}`
       : "", motTone);
@@ -731,6 +731,25 @@
     if (mot && mot.hasOutstandingRecall) {
       card("Outstanding recall", mot.hasOutstandingRecall, mot.hasOutstandingRecall === "Yes" ? "Contact the manufacturer or a dealer" : "",
         mot.hasOutstandingRecall === "Yes" ? "bad" : mot.hasOutstandingRecall === "No" ? "good" : "");
+    }
+    const motExpired = v.motStatus === "Not valid" || (motDays !== null && motDays < 0);
+    const motDueSoon = !motExpired && v.motStatus === "Valid" && motDays !== null && motDays <= 90;
+    if (motExpired || motDueSoon) {
+      const banner = el("section", `mot-due-banner${motExpired ? " is-expired" : ""}`);
+      const text = el("div");
+      text.append(
+        el("strong", "", motExpired
+          ? "This vehicle's MOT has expired"
+          : motDays === 0 ? "This vehicle's MOT expires today" : `MOT due in ${motDays} day${motDays === 1 ? "" : "s"}`),
+        el("span", "", motExpired
+          ? "It isn't legal to drive without a valid MOT, except to a booked test. Book it with Ossett Tyres."
+          : `Expires ${formatUkDate(v.motExpiryDate)}. Book your MOT with Ossett Tyres before it runs out.`),
+      );
+      const book = el("button", "button button-primary", "Book my MOT");
+      book.type = "button";
+      book.addEventListener("click", () => focusBooking("mot"));
+      banner.append(text, book);
+      container.append(banner);
     }
     container.append(cards);
 
@@ -745,8 +764,9 @@
       alert.append(el("h3", "", "Your recent MOT mentioned your tyres"));
       const list = el("ul");
       tyreNotes.slice(0, 6).forEach((note) => list.append(el("li", "", note)));
-      const cta = el("a", "button button-primary", "Get a tyre quote");
-      cta.href = "/tyre-enquiry";
+      const cta = el("button", "button button-primary", "Get a tyre quote");
+      cta.type = "button";
+      cta.addEventListener("click", () => focusBooking("tyres"));
       alert.append(list, cta);
       container.append(alert);
     }
@@ -799,15 +819,118 @@
     });
     container.append(history);
 
-    const cta = el("section", "mot-cta panel");
-    cta.append(el("h3", "", "Need tyres, a repair or a service?"), el("p", "", "Send Ossett Tyres an enquiry with this registration and we'll get back to you about availability and pricing."));
-    const enquire = el("a", "button button-dark", "Send an enquiry");
-    enquire.href = "/tyre-enquiry";
-    const call = el("a", "text-link", `Call ${config.phone}`);
-    call.href = `tel:${phoneHref}`;
-    cta.append(enquire, call);
-    container.append(cta);
+    container.append(motBookingForm(v, mot, { motExpired, motDueSoon, motDays, tyreNotes, lastMileage }));
     container.hidden = false;
+  }
+
+  function focusBooking(service) {
+    const form = document.querySelector("[data-mot-booking]");
+    if (!form) return;
+    const box = form.querySelector(`input[name="service"][value="${service}"]`);
+    if (box) box.checked = true;
+    form.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    form.querySelector('input[name="name"]')?.focus({ preventScroll: true });
+  }
+
+  function motBookingForm(v, mot, info) {
+    const section = el("section", "mot-booking panel");
+    section.id = "book";
+    const heading = info.motExpired
+      ? "Book your MOT with us"
+      : info.motDueSoon ? `Your MOT is due in ${info.motDays} day${info.motDays === 1 ? "" : "s"} — book it with us` : "Book an MOT, tyres or a service";
+    section.append(
+      el("h3", "", heading),
+      el("p", "", "Send us your details and we'll call you back to arrange a time. Your vehicle and MOT details are included automatically."),
+    );
+    const form = el("form", "mot-booking-form");
+    form.dataset.motBooking = "";
+    form.noValidate = true;
+    const field = (label, name, type, attrs = {}) => {
+      const wrap = el("label", "", label);
+      const input = el("input");
+      Object.assign(input, { name, type, required: attrs.required !== false, ...attrs });
+      wrap.append(input);
+      return wrap;
+    };
+    const grid = el("div", "mot-booking-grid");
+    grid.append(
+      field("Name", "name", "text", { autocomplete: "name", maxLength: 80, placeholder: "Full name…" }),
+      field("Phone", "phone", "tel", { autocomplete: "tel", inputMode: "tel", maxLength: 25, placeholder: "07xxx xxxxxx…" }),
+    );
+    const services = el("fieldset", "mot-services");
+    services.append(el("legend", "", "What do you need?"));
+    [["mot", "MOT"], ["tyres", "Tyres"], ["service", "Service or repair"]].forEach(([value, label]) => {
+      const option = el("label", "service-option");
+      const box = el("input");
+      Object.assign(box, { type: "checkbox", name: "service", value });
+      box.checked = (value === "mot" && (info.motExpired || info.motDueSoon)) || (value === "tyres" && info.tyreNotes.length > 0);
+      option.append(box, el("span", "", label));
+      services.append(option);
+    });
+    const notes = el("label", "", "Notes ");
+    notes.append(el("span", "label-note", "Optional"));
+    const textarea = el("textarea");
+    Object.assign(textarea, { name: "notes", rows: 3, maxLength: 1000, placeholder: "Preferred day or time, or anything else we should know…" });
+    notes.append(textarea);
+    const submit = el("button", "button button-dark", "Send booking enquiry");
+    submit.type = "submit";
+    const status = el("div", "form-status");
+    status.setAttribute("aria-live", "polite");
+    const call = el("a", "text-link", `Or call ${config.phone}`);
+    call.href = `tel:${phoneHref}`;
+    const actions = el("div", "mot-booking-actions");
+    actions.append(submit, call);
+    form.append(grid, services, notes, actions, status);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = form.elements.namedItem("name");
+      const phone = form.elements.namedItem("phone");
+      name.setCustomValidity(/\p{L}/u.test(name.value) ? "" : "Enter your name.");
+      const digits = phone.value.replace(/\D/g, "");
+      phone.setCustomValidity(digits.length >= 10 && digits.length <= 15 ? "" : "Enter a phone number with 10 to 15 digits.");
+      if (!form.reportValidity()) return;
+      const chosen = [...form.querySelectorAll('input[name="service"]:checked')]
+        .map((box) => box.nextElementSibling.textContent);
+      const latest = (mot && mot.tests && mot.tests[0]) || null;
+      const lines = [
+        "CUSTOMER",
+        `Name: ${name.value.trim()}`,
+        `Phone: ${phone.value.trim()}`,
+        `Needs: ${chosen.length ? chosen.join(", ") : "Not specified"}`,
+        "",
+        "VEHICLE",
+        `Registration: ${v.registration}`,
+        `Vehicle: ${[v.make, mot && mot.model, titleCase(v.colour), v.year].filter(Boolean).join(" ")}`,
+        `Fuel / engine: ${[v.fuelType, v.engineCapacity ? `${v.engineCapacity}cc` : ""].filter(Boolean).join(", ") || "Unknown"}`,
+        "",
+        "MOT & TAX",
+        `MOT: ${v.motStatus || "Unknown"}${v.motExpiryDate ? ` (expiry ${formatUkDate(v.motExpiryDate)}${info.motDays !== null && info.motDays >= 0 ? `, ${info.motDays} days left` : ""})` : ""}`,
+        `Tax: ${v.taxStatus || "Unknown"}${v.taxDueDate ? ` (due ${formatUkDate(v.taxDueDate)})` : ""}`,
+        `Last MOT: ${latest ? `${formatUkDate(latest.date)} – ${latest.result}` : "None recorded"}`,
+        `Last recorded mileage: ${info.lastMileage ? `${info.lastMileage.mileage} ${info.lastMileage.unit}` : "Unknown"}`,
+        ...(info.tyreNotes.length ? ["", "TYRE ADVISORIES FROM RECENT MOTS", ...info.tyreNotes.map((note) => `- ${note}`)] : []),
+        "",
+        "NOTES",
+        textarea.value.trim() || "None",
+      ];
+      submit.disabled = true;
+      status.className = "form-status";
+      status.textContent = "Sending your enquiry…";
+      const subject = `${info.motExpired || info.motDueSoon ? "MOT booking" : "Vehicle check enquiry"} – ${v.registration} – ${name.value.trim()}`;
+      const sent = await postEnquiry(subject, lines.join("\n"));
+      submit.disabled = false;
+      if (sent) {
+        status.className = "form-status is-success has-result";
+        status.replaceChildren(sentConfirmation("Enquiry sent", `Thanks — we'll call you on ${phone.value.trim()} to arrange a time.`));
+        form.querySelectorAll("input, textarea, button").forEach((control) => { control.disabled = true; });
+      } else {
+        status.className = "form-status is-error";
+        status.textContent = `Sorry, we couldn't send your enquiry. Please call ${config.phone}.`;
+      }
+    });
+    section.append(form);
+    return section;
   }
 
   async function submitMotForm(event) {
@@ -1637,40 +1760,84 @@
       : "";
     const sizes = result && result.fitment.status === "available" ? result.fitment.sizes : [];
     const likelihoods = result ? sizeLikelihoods(result.fitment) : {};
-    const sizeText = sizes.map((size) => (likelihoods[size] ? `${size} (${likelihoods[size]})` : size)).join(", ");
-    status.className = "form-status";
-    status.textContent = "Sending your enquiry…";
+    const describe = (size) => (likelihoods[size] ? `${size} (${likelihoods[size]})` : size);
 
-    const sent = await postEnquiry(
-      `Tyre availability – ${values.registration} – ${values.name}`,
-      [
+    const send = async (chosen) => {
+      status.className = "form-status";
+      status.textContent = "Sending your enquiry…";
+      const lines = [
+        "CUSTOMER",
         `Name: ${values.name}`,
         `Phone: ${values.phone}`,
+        "",
+        "VEHICLE",
         `Registration: ${values.registration}`,
         `Vehicle: ${vehicle || "Not found by lookup"}`,
+        "",
+        "TYRES",
+        `AI suggested sizes: ${sizes.length ? sizes.map(describe).join(", ") : "None available"}`,
+        `Customer selected: ${chosen ? describe(chosen) : sizes.length ? "Not sure" : "Not asked (no suggestions)"}`,
+        "Please confirm the size with the customer before ordering.",
         ...(result && result.vehicle.details && result.vehicle.details.length
-          ? ["", "DVLA details", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`), ""]
+          ? ["", "DVLA & MOT DETAILS", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`)]
           : []),
-        `Suggested tyre sizes: ${sizes.length ? `${sizeText} – AI estimate, confirm with customer` : "Not available – confirm with customer"}`,
-      ].join("\n"),
-    );
-
-    if (!sent) {
-      status.className = "form-status is-error";
+      ];
+      const sent = await postEnquiry(`Tyre availability – ${values.registration} – ${values.name}`, lines.join("\n"));
+      if (!sent) {
+        status.className = "form-status is-error";
+        status.replaceChildren(
+          document.createTextNode("Sorry, we couldn't send your enquiry. Please "),
+          contactLink("phone", `call ${config.phone}`),
+          document.createTextNode("."),
+        );
+        return;
+      }
+      status.className = "form-status is-success has-result";
+      const summary = el("p", "result-next", chosen
+        ? `Your size: ${chosen}. We'll double-check it when we call.`
+        : sizes.length ? "No problem — we'll confirm your tyre size when we call." : "");
       status.replaceChildren(
-        document.createTextNode("Sorry, we couldn't send your enquiry. Please "),
-        contactLink("phone", `call ${config.phone}`),
-        document.createTextNode("."),
+        sentConfirmation("Enquiry sent", `Thanks — we'll call you on ${values.phone} about stock and pricing.`),
+        vehicleCard(values.registration, result ? result.vehicle : null),
       );
+      if (summary.textContent) status.append(summary);
+    };
+
+    if (!sizes.length) {
+      await send("");
       return;
     }
 
-    status.className = "form-status is-success has-result";
-    status.replaceChildren(
-      sentConfirmation("Enquiry sent", `Thanks — we'll call you on ${values.phone} about stock and pricing.`),
-      vehicleCard(values.registration, result ? result.vehicle : null),
-    );
-    if (sizes.length) status.append(sizeEstimateBlock(sizes, likelihoods));
+    // Let the customer confirm a size (or say they're not sure) before sending.
+    status.className = "form-status has-result is-choosing";
+    const chooser = el("fieldset", "size-chooser");
+    const legend = el("legend", "result-label", "Which size is on your tyre? ");
+    legend.append(el("span", "ai-tag", "AI estimate"));
+    chooser.append(legend);
+    const group = `size-${Math.random().toString(36).slice(2, 8)}`;
+    const options = el("div", "size-chips");
+    const addOption = (value, main, sub, word) => {
+      const option = el("label", `size-chip size-option${word ? ` is-${word.replace(" ", "-")}` : ""}`);
+      const radio = el("input");
+      Object.assign(radio, { type: "radio", name: group, value, checked: value === "" });
+      option.append(radio, el("strong", "", main));
+      if (sub) option.append(el("span", "size-likelihood", sub));
+      options.append(option);
+    };
+    sizes.forEach((size) => {
+      const word = likelihoods[size];
+      addOption(size, size, word ? word.charAt(0).toUpperCase() + word.slice(1) : "", word);
+    });
+    addOption("", "I'm not sure", "We'll work it out", "");
+    chooser.append(options, el("p", "result-hint", "Check the size printed on your tyre sidewall. Not sure? Just send — we'll confirm it for you."));
+    const confirm = el("button", "button button-dark", "Send enquiry");
+    confirm.type = "button";
+    confirm.addEventListener("click", async () => {
+      confirm.disabled = true;
+      const picked = chooser.querySelector(`input[name="${group}"]:checked`);
+      await send(picked ? picked.value : "");
+    });
+    status.replaceChildren(vehicleCard(values.registration, result ? result.vehicle : null), chooser, confirm);
   }
 
   function renderTyreLookupError(status, form, error) {

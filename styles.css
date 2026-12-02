@@ -2835,3 +2835,38 @@ main:focus-visible {
 .vehicle-confirmation .result-vehicle { border: 0; padding: 0; background: transparent; }
 .enquiry-ai-sizes { margin: 4px 0 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--canvas); }
 .enquiry-ai-sizes[hidden] { display: none; }
+
+/* MOT funnel */
+.mot-due-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 22px; border: 1px solid #f0d48a; border-left: 6px solid #d99a00; border-radius: var(--radius-sm); background: #fff7e0; }
+.mot-due-banner.is-expired { border-color: #e7b9b0; border-left-color: var(--red); background: #fbeeeb; }
+.mot-due-banner div { display: grid; gap: 4px; }
+.mot-due-banner strong { font-size: 1.2rem; }
+.mot-booking { display: grid; gap: 10px; padding: clamp(20px, 3vw, 32px); scroll-margin-top: 110px; }
+.mot-booking > h3, .mot-booking > p { margin: 0; }
+.mot-booking-form { display: grid; gap: 16px; margin-top: 6px; }
+.mot-booking-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.mot-booking-form label { display: grid; gap: 6px; font-weight: 500; }
+.mot-booking-form input[type="text"], .mot-booking-form input[type="tel"], .mot-booking-form textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); font: inherit; background: var(--paper); }
+.mot-services { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+.mot-services legend { width: 100%; margin-bottom: 8px; padding: 0; font-weight: 500; }
+.service-option { display: inline-flex !important; grid-template-columns: none; align-items: center; gap: 8px !important; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); cursor: pointer; }
+.service-option:has(input:checked) { border-color: var(--accent); background: #e6eefc; }
+.service-option input { width: 18px; height: 18px; accent-color: var(--accent); }
+.mot-booking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+@media (max-width: 640px) {
+  .mot-booking-grid { grid-template-columns: 1fr; }
+  .mot-due-banner .button { width: 100%; }
+}
+
+/* Quick form size chooser */
+.form-status.is-choosing { border-color: var(--line); background: var(--canvas); }
+.size-chooser { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.size-chooser legend { margin-bottom: 4px; padding: 0; }
+.size-option { position: relative; cursor: pointer; }
+.size-option input { position: absolute; opacity: 0; pointer-events: none; }
+.size-option:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: #eef4ff; }
+.size-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.is-choosing > .button { justify-self: start; }
+@media (max-width: 640px) { .is-choosing > .button { justify-self: stretch; } }
+.ai-tag { white-space: nowrap; }
+.size-chooser legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
