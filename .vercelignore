@@ -1,0 +1,3 @@
+# The committed config.js is a blank local fallback. Excluding it lets the
+# vercel.json rewrite serve /config.js from api/config.py with live env values.
+/config.js

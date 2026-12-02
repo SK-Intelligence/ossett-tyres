@@ -1193,18 +1193,61 @@
     schedule();
   }
 
-  function submitContactForm(event) {
+  async function submitContactForm(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const status = form.querySelector("[data-contact-status]");
+    const button = form.querySelector('button[type="submit"]');
     if (!form.reportValidity()) return;
     const data = new FormData(form);
-    const subject = encodeURIComponent(`Website enquiry from ${data.get("name")}`);
-    const body = encodeURIComponent(
-      `Name: ${data.get("name")}\nEmail: ${data.get("email")}\nPhone: ${data.get("phone") || "Not supplied"}\n\n${data.get("message")}`,
-    );
-    status.textContent = "Your email app is opening with the completed enquiry.";
-    window.location.href = `mailto:${config.contactEmail}?subject=${subject}&body=${body}`;
+    const name = String(data.get("name") || "").trim().slice(0, 80);
+    const email = String(data.get("email") || "").trim().slice(0, 254);
+    const phone = String(data.get("phone") || "").trim().slice(0, 32) || "Not supplied";
+    const message = String(data.get("message") || "").trim().slice(0, 4000);
+    const text = `Name: ${name}\nEmail: ${email}\nPhone: ${phone}\n\n${message}`;
+    const accessKey = String(config.web3FormsAccessKey || "").trim();
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accessKey)) {
+      // Last-resort fallback when the form service is not configured.
+      status.className = "form-status";
+      status.textContent = "Your email app is opening with the completed enquiry.";
+      window.location.href = `mailto:${config.contactEmail}?subject=${encodeURIComponent(`Website enquiry from ${name}`)}&body=${encodeURIComponent(text)}`;
+      return;
+    }
+
+    button.disabled = true;
+    status.className = "form-status";
+    status.textContent = "Sending your enquiry…";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_key: accessKey,
+          from_name: "Ossett Tyres website",
+          subject: `Website enquiry – ${name}`,
+          email,
+          message: text,
+          botcheck: false,
+        }),
+        cache: "no-store",
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) throw new Error("send_failed");
+      form.reset();
+      status.className = "form-status is-success";
+      status.textContent = "Thanks — your enquiry has been sent. Ossett Tyres will be in touch soon.";
+    } catch (error) {
+      status.className = "form-status is-error";
+      status.textContent = `Sorry, your enquiry could not be sent. Please call ${config.phone} or email ${config.contactEmail}.`;
+    } finally {
+      clearTimeout(timer);
+      button.disabled = false;
+    }
   }
 
   async function submitTyreForm(event) {

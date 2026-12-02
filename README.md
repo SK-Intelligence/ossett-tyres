@@ -79,7 +79,7 @@ Never add live values to `config.js`, `.env.example`, source files, or Git. The 
 
 The endpoint is intentionally same-origin and does not enable CORS. It enforces a small JSON request limit, strict input validation, upstream timeouts and response limits, and sanitizes all provider data before responding.
 
-General enquiries use a pre-filled `mailto:` handoff because no confirmed enquiry API deployment was supplied.
+General enquiries post to Web3Forms with the same `WEB3FORMS_ACCESS_KEY`. If that key is not configured, the form falls back to a pre-filled `mailto:` handoff.
 
 The standalone tyre-enquiry route is separate from TyreScope. It uses the same
 DVLA/One Auto lookup, then collects front/rear tyre sizes, quantities, budget,
@@ -141,7 +141,8 @@ The server generates `/config.js` with browser-safe contact configuration and
 the public Web3Forms access key at request time. Private DVLA, One Auto,
 TyreScope and supplier credentials remain process-only and are never included
 in that response. `config.js` remains a safe local-file fallback with blank
-third-party configuration.
+third-party configuration; `.vercelignore` keeps it out of Vercel deployments so
+the `/config.js` rewrite to `api/config.py` is not shadowed by the static file.
 
 The HTTP server has an explicit public allowlist for the application files and image assets. Repository metadata, source-only files, tests, tools, generated artifacts, and directory listings return `404`.
 
