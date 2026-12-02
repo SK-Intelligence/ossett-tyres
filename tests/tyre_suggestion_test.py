@@ -58,6 +58,35 @@ class TyreSuggestionTests(unittest.TestCase):
             with patch.dict("os.environ", {"GEMINI_API_KEY": "k"}, clear=True):
                 self.assertEqual(suggest_tyre_sizes(FACTS, requester=lambda *a, r=reply: r), [])
 
+    def test_openai_compatible_provider_such_as_hugging_face(self):
+        calls = []
+
+        def requester(host, method, path, headers, body, limit):
+            calls.append((host, path, headers, json.loads(body)))
+            text = 'Sure! ```json\n{"fitments":[{"front":"195/65R15"},{"front":"205/55R16"}]}\n```'
+            return 200, None, {"choices": [{"message": {"content": text}}]}
+
+        env = {"LLM_BASE_URL": "https://router.huggingface.co/v1", "LLM_API_KEY": "hf_x",
+               "LLM_MODEL": "meta-llama/Llama-3.3-70B-Instruct", "GEMINI_API_KEY": "ignored"}
+        with patch.dict("os.environ", env, clear=True):
+            result = suggest_tyre_sizes(FACTS, requester=requester)
+        self.assertEqual([pair["front"] for pair in result], ["195/65R15", "205/55R16"])
+        host, path, headers, body = calls[0]
+        self.assertEqual((host, path), ("router.huggingface.co", "/v1/chat/completions"))
+        self.assertEqual(headers["Authorization"], "Bearer hf_x")
+        self.assertEqual(body["model"], "meta-llama/Llama-3.3-70B-Instruct")
+
+    def test_insecure_base_url_is_rejected(self):
+        env = {"LLM_BASE_URL": "http://example.com/v1", "LLM_MODEL": "m"}
+        with patch.dict("os.environ", env, clear=True):
+            self.assertEqual(suggest_tyre_sizes(FACTS, requester=lambda *a: self.fail("no call")), [])
+
+    def test_failures_are_not_cached(self):
+        replies = iter([(503, None, {}), gemini_reply([{"front": "205/55R16"}])])
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "k"}, clear=True):
+            self.assertEqual(suggest_tyre_sizes(FACTS, requester=lambda *a: next(replies)), [])
+            self.assertEqual(len(suggest_tyre_sizes(FACTS, requester=lambda *a: next(replies))), 1)
+
     def test_lookup_uses_suggestions_when_no_fitment_data(self):
         def requester(host, method, path, headers, body, limit):
             if host == "driver-vehicle-licensing.api.gov.uk":
