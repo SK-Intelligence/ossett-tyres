@@ -465,7 +465,7 @@
           <label>Registration<input class="registration-input" name="registration" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="AB12 CDE…" required /></label>
           <button class="button button-dark tyre-submit" type="submit"><span>Send enquiry</span></button>
         </div>
-        <p class="form-status" aria-live="polite" data-tyre-status></p>
+        <div class="form-status" aria-live="polite" data-tyre-status></div>
       </form>
       <p class="tyre-disclaimer" id="tyre-data-use">Don't know your tyre size? No problem — we'll work it out from your registration and contact you about stock and pricing.</p>
     </section>`;
@@ -542,6 +542,7 @@
         <fieldset class="enquiry-step" data-enquiry-step="2" hidden disabled>
           <legend><span>Step 2</span></legend><h2>Choose tyre details</h2>
           <div class="vehicle-confirmation" data-enquiry-vehicle-summary role="status"></div>
+          <div class="enquiry-ai-sizes" data-enquiry-ai-sizes hidden></div>
           <p class="enquiry-step-intro" data-enquiry-fitment-note>Choose a suggested size or enter the size printed on your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.</p>
           <div class="tyre-axle-grid">
             <section class="tyre-axle" aria-labelledby="front-tyre-heading">
@@ -572,7 +573,7 @@
           <p class="enquiry-safety-note">Not sure of your tyre size or how many you need? No problem — send the enquiry anyway and we'll work it out from your registration.</p>
           <p class="enquiry-privacy">Your contact and vehicle details are sent to Ossett Tyres through Web3Forms so we can answer this enquiry. <a href="https://web3forms.com/privacy" target="_blank" rel="noopener noreferrer" aria-label="Read the Web3Forms privacy policy (opens in a new tab)">Read the Web3Forms privacy policy</a>.</p>
           <button class="button button-primary enquiry-send" type="submit"><span>Send tyre enquiry</span></button>
-          <p class="form-status enquiry-submit-status" data-enquiry-submit-status role="status" aria-live="polite"></p>
+          <div class="form-status enquiry-submit-status" data-enquiry-submit-status role="status" aria-live="polite"></div>
         </fieldset>
       </form>
     </section>
@@ -1045,6 +1046,11 @@
 
     const resetDetailSteps = () => {
       vehicle = null;
+      const aiSizesBox = form.querySelector("[data-enquiry-ai-sizes]");
+      if (aiSizesBox) {
+        aiSizesBox.replaceChildren();
+        aiSizesBox.hidden = true;
+      }
       lookupRegistration = "";
       setSelectOptions(frontSelect, []);
       setSelectOptions(rearSelect, []);
@@ -1092,7 +1098,11 @@
         };
       lookupRegistration = registration;
       const summary = form.querySelector("[data-enquiry-vehicle-summary]");
-      summary.textContent = parts.join(" · ");
+      summary.replaceChildren(
+        manual
+          ? vehicleCard(registration, { make: "Vehicle details entered manually" })
+          : vehicleCard(registration, vehicle),
+      );
       summary.tabIndex = -1;
 
       const pairs = manual ? [] : result.fitment.pairs || [];
@@ -1100,6 +1110,15 @@
       const frontSizes = pairs.map((pair) => pair.front || pair.rear).filter(Boolean);
       const rearSizes = pairs.map((pair) => pair.rear || pair.front).filter(Boolean);
       const labels = manual ? {} : sizeLikelihoods(result.fitment);
+      const aiSizes = form.querySelector("[data-enquiry-ai-sizes]");
+      const suggested = manual ? [] : [...new Set([...frontSizes, ...rearSizes, ...allSizes])];
+      if (suggested.length && Object.keys(labels).length) {
+        aiSizes.replaceChildren(sizeEstimateBlock(suggested, labels));
+        aiSizes.hidden = false;
+      } else {
+        aiSizes.replaceChildren();
+        aiSizes.hidden = true;
+      }
       setSelectOptions(frontSelect, frontSizes.length ? frontSizes : allSizes, labels);
       setSelectOptions(rearSelect, rearSizes.length ? rearSizes : allSizes, labels);
 
@@ -1107,7 +1126,7 @@
       if (manual) {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else if (result.fitment.status === "available") {
-        fitmentNote.textContent = "We use AI to help estimate the likely tyre sizes for this car, marked likely, possible or less likely. Pick one if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
+        fitmentNote.textContent = "Pick a suggested size below if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       }
@@ -1324,8 +1343,10 @@
       try {
         await tyreEnquiryClient.submit(normalized);
         form.dataset.enquirySubmitted = "true";
-        submitStatus.className = "form-status enquiry-submit-status is-success";
-        submitStatus.textContent = "Enquiry sent. The Ossett Tyres team will contact you about availability and pricing.";
+        submitStatus.className = "form-status enquiry-submit-status is-success has-result";
+        submitStatus.replaceChildren(
+          sentConfirmation("Enquiry sent", "Thanks — the Ossett Tyres team will contact you about availability and pricing."),
+        );
         setProgress(4);
       } catch (error) {
         submitStatus.className = "form-status enquiry-submit-status is-error";
@@ -1569,6 +1590,44 @@
     return labels;
   }
 
+  function titleCase(value) {
+    return String(value || "").toLowerCase().replace(/(^|[\s-])([a-z])/g, (_m, sep, ch) => sep + ch.toUpperCase());
+  }
+
+  function vehicleCard(registration, vehicle) {
+    const card = el("div", "result-vehicle");
+    card.append(el("span", "mot-plate", registration));
+    const text = el("div", "result-vehicle-text");
+    text.append(el("strong", "", vehicle && vehicle.make ? vehicle.make : "Vehicle details to be confirmed"));
+    const sub = [vehicle && titleCase(vehicle.colour), vehicle && vehicle.year].filter(Boolean).join(" · ");
+    if (sub) text.append(el("span", "", sub));
+    card.append(text);
+    return card;
+  }
+
+  function sizeEstimateBlock(sizes, likelihoods) {
+    const block = el("div", "result-sizes");
+    const head = el("p", "result-label", "Estimated tyre size ");
+    head.append(el("span", "ai-tag", "AI estimate"));
+    block.append(head);
+    const list = el("ul", "size-chips");
+    sizes.forEach((size) => {
+      const word = likelihoods[size];
+      const item = el("li", `size-chip${word ? ` is-${word.replace(" ", "-")}` : ""}`);
+      item.append(el("strong", "", size));
+      if (word) item.append(el("span", "size-likelihood", word.charAt(0).toUpperCase() + word.slice(1)));
+      list.append(item);
+    });
+    block.append(list, el("p", "result-hint", "Please check the size printed on your tyre sidewall."));
+    return block;
+  }
+
+  function sentConfirmation(title, message) {
+    const box = el("div", "result-sent");
+    box.append(el("p", "result-title", title), el("p", "result-next", message));
+    return box;
+  }
+
   async function sendQuickTyreEnquiry(status, values, result) {
     const vehicle = result
       ? [result.vehicle.make, result.vehicle.colour, result.vehicle.year]
@@ -1606,20 +1665,12 @@
       return;
     }
 
-    status.className = "form-status is-success";
-    status.replaceChildren();
-    if (vehicle) {
-      const heading = document.createElement("strong");
-      heading.textContent = `Vehicle found: ${vehicle}`;
-      status.append(heading, document.createElement("br"));
-    }
-    if (sizes.length) {
-      status.append(
-        document.createTextNode(`We use AI to help estimate your tyre size: ${sizeText}. Please check the size on your tyre sidewall.`),
-        document.createElement("br"),
-      );
-    }
-    status.append(document.createTextNode(`Thanks — your enquiry has been sent. We'll call you on ${values.phone} about stock and pricing.`));
+    status.className = "form-status is-success has-result";
+    status.replaceChildren(
+      sentConfirmation("Enquiry sent", `Thanks — we'll call you on ${values.phone} about stock and pricing.`),
+      vehicleCard(values.registration, result ? result.vehicle : null),
+    );
+    if (sizes.length) status.append(sizeEstimateBlock(sizes, likelihoods));
   }
 
   function renderTyreLookupError(status, form, error) {
