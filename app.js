@@ -1218,35 +1218,40 @@
     button.disabled = true;
     status.className = "form-status";
     status.textContent = "Sending your enquiry…";
+    const sent = await postEnquiry(`Website enquiry – ${name}`, text, email);
+    button.disabled = false;
+    if (sent) {
+      form.reset();
+      status.className = "form-status is-success";
+      status.textContent = "Thanks — your enquiry has been sent. Ossett Tyres will be in touch soon.";
+    } else {
+      status.className = "form-status is-error";
+      status.textContent = `Sorry, your enquiry could not be sent. Please call ${config.phone} or email ${config.contactEmail}.`;
+    }
+  }
+
+  async function postEnquiry(subject, message, email = "") {
+    const accessKey = String(config.web3FormsAccessKey || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accessKey)) return false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20000);
     try {
+      const payload = { access_key: accessKey, from_name: "Ossett Tyres website", subject, message, botcheck: false };
+      if (email) payload.email = email;
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          access_key: accessKey,
-          from_name: "Ossett Tyres website",
-          subject: `Website enquiry – ${name}`,
-          email,
-          message: text,
-          botcheck: false,
-        }),
+        body: JSON.stringify(payload),
         cache: "no-store",
         credentials: "omit",
         signal: controller.signal,
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success !== true) throw new Error("send_failed");
-      form.reset();
-      status.className = "form-status is-success";
-      status.textContent = "Thanks — your enquiry has been sent. Ossett Tyres will be in touch soon.";
+      return response.ok && result.success === true;
     } catch (error) {
-      status.className = "form-status is-error";
-      status.textContent = `Sorry, your enquiry could not be sent. Please call ${config.phone} or email ${config.contactEmail}.`;
+      return false;
     } finally {
       clearTimeout(timer);
-      button.disabled = false;
     }
   }
 
@@ -1304,11 +1309,17 @@
     status.textContent = "Checking your details…";
 
     try {
-      const result = await tyreClient.lookup(values);
-      renderTyreLookupResult(status, result);
-    } catch (error) {
-      renderTyreLookupError(status, form, error);
-      console.info("Tyre availability request failed", error);
+      let result = null;
+      try {
+        result = await tyreClient.lookup(values);
+      } catch (error) {
+        if (error && error.code === "INVALID_REQUEST") {
+          renderTyreLookupError(status, form, error);
+          return;
+        }
+        console.info("Tyre lookup failed; sending the enquiry without vehicle data", error);
+      }
+      await sendQuickTyreEnquiry(status, values, result);
     } finally {
       button.disabled = false;
       button.classList.remove("is-loading");
@@ -1340,39 +1351,49 @@
     status.append(phone, document.createTextNode("."));
   }
 
-  function renderTyreLookupResult(status, result) {
-    const vehicleParts = [result.vehicle.make, result.vehicle.colour, result.vehicle.year]
-      .filter((value) => value !== null && value !== "")
-      .map(String);
-    const heading = document.createElement("strong");
-    heading.textContent = `Vehicle found${vehicleParts.length ? `: ${vehicleParts.join(" · ")}` : "."}`;
+  async function sendQuickTyreEnquiry(status, values, result) {
+    const vehicle = result
+      ? [result.vehicle.make, result.vehicle.colour, result.vehicle.year]
+          .filter((value) => value !== null && value !== "")
+          .map(String)
+          .join(" · ")
+      : "";
+    const sizes = result && result.fitment.status === "available" ? result.fitment.sizes : [];
     status.className = "form-status";
-    status.replaceChildren(heading);
+    status.textContent = "Sending your enquiry…";
 
-    if (result.fitment.status === "available") {
-      status.classList.add("is-success");
-      status.append(
-        document.createElement("br"),
-        document.createTextNode(`Possible OE sizes: ${result.fitment.sizes.join(", ")}.`),
+    const sent = await postEnquiry(
+      `Tyre availability – ${values.registration} – ${values.name}`,
+      [
+        `Name: ${values.name}`,
+        `Phone: ${values.phone}`,
+        `Registration: ${values.registration}`,
+        `Vehicle: ${vehicle || "Not found by lookup"}`,
+        `Tyre sizes: ${sizes.length ? sizes.join(", ") : "Not available from lookup – confirm with customer"}`,
+      ].join("\n"),
+    );
+
+    if (!sent) {
+      status.className = "form-status is-error";
+      status.replaceChildren(
+        document.createTextNode("Sorry, we couldn't send your enquiry. Please "),
+        contactLink("phone", `call ${config.phone}`),
+        document.createTextNode("."),
       );
-    } else if (result.fitment.status === "unavailable") {
-      status.append(
-        document.createElement("br"),
-        document.createTextNode("Vehicle details were found, but OE tyre fitment data is temporarily unavailable."),
-      );
-    } else {
-      status.append(
-        document.createElement("br"),
-        document.createTextNode("Vehicle details were found, but no recognised OE tyre sizes were returned."),
-      );
+      return;
     }
 
-    status.append(
-      document.createElement("br"),
-      document.createTextNode("Please "),
-      contactLink("phone", `call ${config.phone}`),
-      document.createTextNode(" to confirm live stock and pricing."),
-    );
+    status.className = "form-status is-success";
+    status.replaceChildren();
+    if (vehicle) {
+      const heading = document.createElement("strong");
+      heading.textContent = `Vehicle found: ${vehicle}`;
+      status.append(heading, document.createElement("br"));
+    }
+    if (sizes.length) {
+      status.append(document.createTextNode(`Possible sizes: ${sizes.join(", ")}.`), document.createElement("br"));
+    }
+    status.append(document.createTextNode(`Thanks — your enquiry has been sent. We'll call you on ${values.phone} about stock and pricing.`));
   }
 
   function renderTyreLookupError(status, form, error) {
