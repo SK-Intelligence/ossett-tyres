@@ -27,8 +27,8 @@ class TyreSuggestionTests(unittest.TestCase):
         def requester(host, method, path, headers, body, limit):
             calls.append((host, path, headers, json.loads(body)))
             return gemini_reply([
-                {"front": "205/55 R16"},
-                {"front": "225/45R17", "rear": "225/45R17"},
+                {"front": "205/55 R16", "likelihood": "HIGH"},
+                {"front": "225/45R17", "rear": "225/45R17", "likelihood": "certain"},
                 {"front": "not a tyre"},
                 {"front": "225/40R18", "rear": "255/35R18"},
                 {"front": "205/55R16"},
@@ -38,9 +38,9 @@ class TyreSuggestionTests(unittest.TestCase):
             first = suggest_tyre_sizes(FACTS, requester=requester)
             second = suggest_tyre_sizes(FACTS, requester=requester)
         self.assertEqual(first, [
-            {"front": "205/55R16", "rear": "205/55R16"},
-            {"front": "225/45R17", "rear": "225/45R17"},
-            {"front": "225/40R18", "rear": "255/35R18"},
+            {"front": "205/55R16", "rear": "205/55R16", "likelihood": "high"},
+            {"front": "225/45R17", "rear": "225/45R17", "likelihood": "medium"},
+            {"front": "225/40R18", "rear": "255/35R18", "likelihood": "medium"},
         ])
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
@@ -96,7 +96,7 @@ class TyreSuggestionTests(unittest.TestCase):
                 return 200, None, {"access_token": "tok"}
             if host == "history.mot.api.gov.uk":
                 return 200, None, {"model": "GOLF", "motTests": []}
-            return gemini_reply([{"front": "205/55R16"}])
+            return gemini_reply([{"front": "205/55R16", "likelihood": "high"}])
 
         env = {
             "DVLA_API_KEY": "d", "GEMINI_API_KEY": "k",
@@ -106,8 +106,8 @@ class TyreSuggestionTests(unittest.TestCase):
         }
         with patch.dict("os.environ", env, clear=True):
             result = lookup_vehicle({"registrationNumber": "AB12CDE", "customerName": "A", "customerPhone": "07000000000"}, requester=requester)
-        self.assertEqual(result["tyres"], {"fitments": [{"front": "205/55R16", "rear": "205/55R16"}]})
-        self.assertIn(["Tyre size – AI best guess (confirm)", "205/55R16"], result["details"])
+        self.assertEqual(result["tyres"], {"fitments": [{"front": "205/55R16", "rear": "205/55R16", "likelihood": "high"}]})
+        self.assertIn(["AI tyre size estimate (confirm)", "205/55R16 (likely)"], result["details"])
 
 
 if __name__ == "__main__":

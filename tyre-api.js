@@ -311,7 +311,10 @@
       if (!isRecord(pair)) return null;
       const front = extractTyreSizes(pair.front, { limit: 1 })[0] || "";
       const rear = extractTyreSizes(pair.rear, { limit: 1 })[0] || "";
-      return front || rear ? Object.freeze({ front, rear }) : null;
+      if (!front && !rear) return null;
+      return ["high", "medium", "low"].includes(pair.likelihood)
+        ? Object.freeze({ front, rear, likelihood: pair.likelihood })
+        : Object.freeze({ front, rear });
     }).filter(Boolean);
     return {
       status: sizes.length ? "available" : "no-sizes",

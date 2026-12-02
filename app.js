@@ -1069,10 +1069,10 @@
       setProgress(1);
     };
 
-    const setSelectOptions = (select, values) => {
+    const setSelectOptions = (select, values, labels = {}) => {
       select.replaceChildren(new Option("Not sure / enter manually below", ""));
-      [...new Set(values.filter(Boolean))].forEach((value, index) => {
-        select.add(new Option(index === 0 ? `${value} (most likely)` : value, value));
+      [...new Set(values.filter(Boolean))].forEach((value) => {
+        select.add(new Option(labels[value] ? `${value} — ${labels[value]}` : value, value));
       });
     };
 
@@ -1099,14 +1099,15 @@
       const allSizes = manual ? [] : result.fitment.sizes || [];
       const frontSizes = pairs.map((pair) => pair.front || pair.rear).filter(Boolean);
       const rearSizes = pairs.map((pair) => pair.rear || pair.front).filter(Boolean);
-      setSelectOptions(frontSelect, frontSizes.length ? frontSizes : allSizes);
-      setSelectOptions(rearSelect, rearSizes.length ? rearSizes : allSizes);
+      const labels = manual ? {} : sizeLikelihoods(result.fitment);
+      setSelectOptions(frontSelect, frontSizes.length ? frontSizes : allSizes, labels);
+      setSelectOptions(rearSelect, rearSizes.length ? rearSizes : allSizes, labels);
 
       const fitmentNote = form.querySelector("[data-enquiry-fitment-note]");
       if (manual) {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else if (result.fitment.status === "available") {
-        fitmentNote.textContent = "We've listed the most likely sizes for this car — pick one if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
+        fitmentNote.textContent = "We use AI to help estimate the likely tyre sizes for this car, marked likely, possible or less likely. Pick one if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       } else {
         fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
       }
@@ -1556,6 +1557,18 @@
     status.append(phone, document.createTextNode("."));
   }
 
+  const LIKELIHOOD_WORDS = { high: "likely", medium: "possible", low: "less likely" };
+
+  function sizeLikelihoods(fitment) {
+    const labels = {};
+    for (const pair of (fitment && fitment.pairs) || []) {
+      const word = LIKELIHOOD_WORDS[pair.likelihood];
+      if (!word) continue;
+      for (const size of [pair.front, pair.rear]) if (size && !labels[size]) labels[size] = word;
+    }
+    return labels;
+  }
+
   async function sendQuickTyreEnquiry(status, values, result) {
     const vehicle = result
       ? [result.vehicle.make, result.vehicle.colour, result.vehicle.year]
@@ -1564,6 +1577,8 @@
           .join(" · ")
       : "";
     const sizes = result && result.fitment.status === "available" ? result.fitment.sizes : [];
+    const likelihoods = result ? sizeLikelihoods(result.fitment) : {};
+    const sizeText = sizes.map((size) => (likelihoods[size] ? `${size} (${likelihoods[size]})` : size)).join(", ");
     status.className = "form-status";
     status.textContent = "Sending your enquiry…";
 
@@ -1577,7 +1592,7 @@
         ...(result && result.vehicle.details && result.vehicle.details.length
           ? ["", "DVLA details", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`), ""]
           : []),
-        `Suggested tyre size: ${sizes.length ? `${sizes[0]}${sizes.length > 1 ? ` (others possible: ${sizes.slice(1).join(", ")})` : ""} – estimate, confirm with customer` : "Not available – confirm with customer"}`,
+        `Suggested tyre sizes: ${sizes.length ? `${sizeText} – AI estimate, confirm with customer` : "Not available – confirm with customer"}`,
       ].join("\n"),
     );
 
@@ -1600,7 +1615,7 @@
     }
     if (sizes.length) {
       status.append(
-        document.createTextNode(`Most likely tyre size: ${sizes[0]}.${sizes.length > 1 ? ` Other possible sizes: ${sizes.slice(1).join(", ")}.` : ""} Please check your tyre sidewall.`),
+        document.createTextNode(`We use AI to help estimate your tyre size: ${sizeText}. Please check the size on your tyre sidewall.`),
         document.createElement("br"),
       );
     }
