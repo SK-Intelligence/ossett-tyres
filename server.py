@@ -163,10 +163,10 @@ def visitor_key(handler):
     """Identify the visitor for rate limiting.
 
     Vercel proxies every request from localhost and sets x-real-ip itself, so
-    visitors cannot spoof it there. Elsewhere the header is not trusted.
+    its entry points in api/ trust that header. Elsewhere it could be spoofed.
     """
 
-    if os.environ.get("VERCEL"):
+    if getattr(handler, "trust_real_ip", False) is True:
         try:
             return str(ipaddress.ip_address(handler.headers.get("x-real-ip", "").strip()))
         except ValueError:
@@ -857,7 +857,6 @@ class FitmentStore:
     def __init__(self):
         self._lock = threading.Lock()
         self._salt = os.urandom(16)
-        self._call_locks = [threading.Lock() for _ in range(32)]
         self._day = None
         self._results = {}
         self._paid_day = None
@@ -877,11 +876,6 @@ class FitmentStore:
         with self._lock:
             self._roll()
             return self._results.get(self._key(registration))
-
-    def call_lock(self, registration):
-        """Make simultaneous lookups of one registration share one paid call."""
-
-        return self._call_locks[self._key(registration)[0] % len(self._call_locks)]
 
     def reserve(self, limit):
         with self._lock:
@@ -920,11 +914,6 @@ def _vdg_daily_limit():
 def lookup_fitments(registration, api_key, requester=request_upstream_json):
     """Return factory tyre fitments, or a safe error when VDG is unavailable."""
 
-    with fitment_store.call_lock(registration):
-        return _lookup_fitments(registration, api_key, requester)
-
-
-def _lookup_fitments(registration, api_key, requester):
     cached = fitment_store.get(registration)
     if cached is not None:
         return cached
@@ -1244,8 +1233,8 @@ def lookup_vehicle(payload, requester=request_upstream_json):
         details = details + mot_details(mot)
 
     tyres = {"error": "temporarily_unavailable"}
-    # Never pay for an answer the browser will no longer be waiting for.
-    if vdg_key and LOOKUP_BUDGET_SECONDS - (time.monotonic() - started) > MIN_ESTIMATE_SECONDS:
+    # Never pay for an answer that could arrive after the browser gives up.
+    if vdg_key and LOOKUP_BUDGET_SECONDS - (time.monotonic() - started) >= UPSTREAM_TIMEOUT_SECONDS:
         tyres = lookup_fitments(registration, vdg_key, requester)
     if tyres.get("fitments"):
         tyre_details = fitment_details(tyres["fitments"])

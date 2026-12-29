@@ -1,5 +1,6 @@
 """Static-boundary and same-origin lookup tests without binding a socket."""
 
+import importlib.util
 import io
 import json
 import socket
@@ -31,7 +32,6 @@ from server import (
     lookup_vehicle,
     normalise_lookup_payload,
     runtime_config,
-    visitor_key,
 )
 
 
@@ -433,16 +433,35 @@ class HandlerTests(unittest.TestCase):
         lookup.assert_not_called()
 
     def test_visitors_are_separated_by_vercels_address_header(self):
-        def key(address, **env):
-            handler = Mock(headers={"x-real-ip": address}, client_address=("127.0.0.1", 1))
-            with patch.dict("os.environ", env, clear=True):
-                return visitor_key(handler)
+        def post(address, registration, trusted=True):
+            handler = self.api_handler(body={**VALID_PAYLOAD, "registrationNumber": registration})
+            handler.client_address = ("127.0.0.1", 1)
+            handler.headers["x-real-ip"] = address
+            handler.trust_real_ip = trusted
+            Handler.do_POST(handler)
+            return handler.send_response.call_args.args[0]
 
-        self.assertEqual(key("203.0.113.5", VERCEL="1"), "203.0.113.5")
-        self.assertNotEqual(key("203.0.113.5", VERCEL="1"), key("203.0.113.6", VERCEL="1"))
-        self.assertEqual(key("not-an-ip", VERCEL="1"), "127.0.0.1")
-        # Outside Vercel a visitor could set this header themselves.
-        self.assertEqual(key("203.0.113.5"), "127.0.0.1")
+        with patch("server.lookup_cooldown", LookupCooldown()), patch(
+            "server.lookup_vehicle", return_value={"ok": True}
+        ):
+            self.assertEqual(post("203.0.113.5", "AB12CDE"), 200)
+            self.assertEqual(post("203.0.113.6", "AB12CDE"), 200)
+            self.assertEqual(post("203.0.113.5", "XY34ZZZ"), 429)
+        # Off Vercel, or with a bad value, the header must not split visitors.
+        for address, trusted in (("203.0.113.", False), ("not-an-ip", True)):
+            with patch("server.lookup_cooldown", LookupCooldown()), patch(
+                "server.lookup_vehicle", return_value={"ok": True}
+            ):
+                self.assertEqual(post(address + "7", "AB12CDE", trusted), 200)
+                self.assertEqual(post(address + "8", "XY34ZZZ", trusted), 429)
+
+    def test_vercel_entry_points_trust_the_address_header(self):
+        self.assertFalse(getattr(Handler, "trust_real_ip", False))
+        for name in ("dvla", "vehicle-check"):
+            spec = importlib.util.spec_from_file_location("entry", ROOT / "api" / f"{name}.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertIs(module.handler.trust_real_ip, True)
 
     def test_post_uses_json_errors_for_unknown_routes(self):
         handler = self.api_handler(path="/api/missing")
