@@ -934,14 +934,13 @@ def estimate_details(suggested):
     if not suggested:
         return []
     words = {"high": "likely", "medium": "possible", "low": "less likely"}
-    sizes = []
+    details = []
     for pair in suggested:
         front = _tyre_text(pair["front"], pair.get("frontRating", ""))
         rear = _tyre_text(pair["rear"], pair.get("rearRating", ""))
         size = front if front == rear else f"{front} front / {rear} rear"
-        sizes.append(f"{size} ({words[pair['likelihood']]})")
-    text = ", ".join(sizes)
-    return [["AI tyre size estimate (confirm)", text]]
+        details.append(["AI tyre size estimate (confirm)", f"{size} ({words[pair['likelihood']]})"])
+    return details
 
 
 def fitment_details(fitments):
@@ -1057,7 +1056,7 @@ def _ask_llm(provider, prompt, requester):
 
 
 def _first_json_object(text):
-    """Parse the first JSON object in a model reply, tolerating code fences or prose."""
+    """Parse the first fitments object in a model reply, tolerating fences, prose or reasoning."""
 
     if not isinstance(text, str) or len(text) > 20000:
         return None
@@ -1065,7 +1064,7 @@ def _first_json_object(text):
     while start != -1:
         try:
             value, _end = json.JSONDecoder().raw_decode(text[start:])
-            if isinstance(value, dict):
+            if isinstance(value, dict) and isinstance(value.get("fitments"), list):
                 return value
         except ValueError:
             pass
@@ -1122,7 +1121,7 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
     except UpstreamError:
         return []
     parsed = _first_json_object(text)
-    if parsed is None or not isinstance(parsed.get("fitments"), list):
+    if parsed is None:
         return []
     fitments = []
     for item in parsed["fitments"]:

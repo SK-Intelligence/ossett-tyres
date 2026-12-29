@@ -105,6 +105,12 @@ class TyreSuggestionTests(unittest.TestCase):
     def test_unreadable_axle_drops_the_pair(self):
         self.assertEqual(self._suggest([{"front": "225/40R18", "rear": "255/35 18", "likelihood": "high"}]), [])
 
+    def test_reasoning_before_the_answer_is_skipped(self):
+        text = '<think>{"x": 1}</think>{"fitments":[{"front":"205/55R16"}]}'
+        reply = 200, None, {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "k"}, clear=True):
+            self.assertEqual(len(suggest_tyre_sizes(FACTS, requester=lambda *a: reply)), 1)
+
     def test_empty_answers_are_not_cached(self):
         self.assertEqual(self._suggest([]), [])
         self.assertEqual(_tyre_suggestion_cache, {})

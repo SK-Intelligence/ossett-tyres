@@ -51,6 +51,8 @@
     const profile = Number(match[2]);
     const rim = Number(match[4].replace(",", "."));
     if (width < 95 || width > 455 || profile < 20 || profile > 100 || rim < 10 || rim > 30) return "";
+    // Without the R, a large "rim" is more likely a profile typed in the wrong order.
+    if (!match[3] && rim > 24) return "";
     const rimText = Number.isInteger(rim) ? String(rim) : String(rim);
     // Keep the van "C" and the load/speed rating; both matter when ordering.
     const rating = match[6] ? ` ${match[6].replace(/\s+/g, "")}` : "";

@@ -1311,6 +1311,8 @@
       lookupStatus.className = "form-status enquiry-lookup-status is-success";
       lookupStatus.textContent = manual
         ? "Continue below."
+        : kept
+        ? "Found your vehicle. We've kept the size you entered."
         : !sizeOptions.length
         ? "Found your vehicle, but not its tyre size."
         : !prefilled
@@ -1683,6 +1685,11 @@
     const form = event.currentTarget;
     const status = form.querySelector("[data-tyre-status]");
     const button = form.querySelector(".tyre-submit");
+    // Enter while the size question is open means "send this", not "look up again".
+    if (status.classList.contains("is-choosing")) {
+      status.querySelector("[data-confirm-size]").click();
+      return;
+    }
     form.querySelectorAll("input").forEach((input) => input.setCustomValidity(""));
     if (!form.reportValidity()) return;
     status.className = "form-status";
@@ -1869,6 +1876,7 @@
     const preselected = defaultOption(sizes);
     const describe = (option) => `${option.text} (${option.fit.toLowerCase()})`;
 
+    const firstButton = status.closest("form").querySelector(".tyre-submit");
     const send = async (chosen) => {
       status.className = "form-status";
       status.textContent = "Sending your enquiry…";
@@ -1889,7 +1897,10 @@
           ? ["", "DVLA & MOT DETAILS", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`)]
           : []),
       ];
+      firstButton.disabled = true;
       const sent = await postEnquiry(`Tyre availability – ${values.registration} – ${values.name}`, lines.join("\n"));
+      firstButton.hidden = false;
+      firstButton.disabled = false;
       if (!sent) {
         status.className = "form-status is-error";
         status.replaceChildren(
@@ -1917,7 +1928,6 @@
 
     // Let the customer confirm a size (or say they're not sure) before sending.
     // The first button is hidden so there is only one way to send.
-    const firstButton = status.closest("form").querySelector(".tyre-submit");
     firstButton.hidden = true;
     status.className = "form-status has-result is-choosing";
     const chooser = el("fieldset", "size-chooser");
@@ -1937,11 +1947,11 @@
     chooser.append(options, el("p", "result-hint", sizeNote(sizes, preselected)));
     const confirm = el("button", "button button-dark", "Send enquiry");
     confirm.type = "button";
+    confirm.dataset.confirmSize = "";
     confirm.addEventListener("click", async () => {
       confirm.disabled = true;
       const picked = chooser.querySelector(`input[name="${group}"]:checked`);
       await send(picked && picked.value !== "" ? sizes[Number(picked.value)] : null);
-      firstButton.hidden = false;
     });
     status.replaceChildren(vehicleCard(values.registration, result ? result.vehicle : null), chooser, confirm);
     status.scrollIntoView({

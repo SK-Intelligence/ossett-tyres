@@ -68,6 +68,7 @@ for (const typed of ["22540r18", "225 40 18", "2254018", "225/40 R18", "225-40-R
 }
 assert.equal(enquiry.normalizeTyreSize("22540r18 92y"), "225/40R18 92Y");
 assert.equal(enquiry.normalizeTyreSize("22540"), "");
+assert.equal(enquiry.normalizeTyreSize("255 20 30"), "");
 assert.equal(enquiry.normalizeTyreSize("07380439443"), "");
 
 // Email is optional, and the email says where the size came from.
