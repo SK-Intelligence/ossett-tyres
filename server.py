@@ -1233,7 +1233,7 @@ def lookup_vehicle(payload, requester=request_upstream_json):
         details = details + mot_details(mot)
 
     tyres = {"error": "temporarily_unavailable"}
-    # Never pay for an answer that could arrive after the browser gives up.
+    # Never pay for an answer that is likely to arrive after the browser gives up.
     if vdg_key and LOOKUP_BUDGET_SECONDS - (time.monotonic() - started) >= UPSTREAM_TIMEOUT_SECONDS:
         tyres = lookup_fitments(registration, vdg_key, requester)
     if tyres.get("fitments"):
@@ -1429,7 +1429,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = normalise_request_path(self.path)
-        if path not in {API_PATH, CHECK_PATH}:
+        # An encoded spelling could slip past the firewall's rate limit on this path.
+        encoded = "%" in urlsplit(self.path).path
+        if encoded or path not in {API_PATH, CHECK_PATH}:
             self._send_api_error(ApiError(404, "not_found", "API route not found."))
             return
         is_check = path == CHECK_PATH

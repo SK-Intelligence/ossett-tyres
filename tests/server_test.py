@@ -464,10 +464,11 @@ class HandlerTests(unittest.TestCase):
             self.assertIs(module.handler.trust_real_ip, True)
 
     def test_post_uses_json_errors_for_unknown_routes(self):
-        handler = self.api_handler(path="/api/missing")
-        Handler.do_POST(handler)
-        handler.send_response.assert_called_once_with(HTTPStatus.NOT_FOUND)
-        self.assertEqual(self.response_json(handler)["error"], "not_found")
+        for path in ("/api/missing", "/api/%64vla", "/%61pi/dvla"):
+            handler = self.api_handler(path=path)
+            Handler.do_POST(handler)
+            handler.send_response.assert_called_once_with(HTTPStatus.NOT_FOUND)
+            self.assertEqual(self.response_json(handler)["error"], "not_found")
 
     def test_security_headers_are_added(self):
         handler = object.__new__(Handler)
