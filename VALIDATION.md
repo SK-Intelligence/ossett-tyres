@@ -5,7 +5,7 @@
 The `/order-your-tyres-online` route now has four explicit TyreScope states:
 loading, ready, error, and unavailable. The official embed URL is not present,
 so production-safe fallback behavior remains the active state. The existing
-DVLA/One Auto vehicle enquiry, call, and email paths remain available.
+DVLA/Vehicle Data Global vehicle enquiry, call, and email paths remain available.
 
 Fresh WebKit full-page captures cover all seven routes at 1440px, 768px, and
 390px under `artifacts/tyrescope-validation/missing/`. Every capture reported:
@@ -97,10 +97,10 @@ behavioral suites, and 47 Python tests. Coverage includes:
 - exact same-origin `POST /api/dvla` browser requests;
 - input validation, request-size/media-type limits, aligned timeouts,
   per-client and per-registration cooldowns, and the concurrent lookup cap;
-- exact fixed DVLA and One Auto `/v2` provider destinations;
+- exact fixed DVLA and Vehicle Data Global `/r2/lookup` provider destinations;
 - bounded upstream bodies and strict JSON media types;
 - sanitized make, colour, year, and tyre fitments;
-- preservation of sanitized DVLA results when One Auto is absent, rate-limited,
+- preservation of sanitized DVLA results when Vehicle Data Global is absent, rate-limited,
   misconfigured, or unavailable;
 - exclusion of credentials, VIN, engine number, registration, name, phone, and
   raw provider data from browser-visible responses;

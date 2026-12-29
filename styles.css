@@ -2822,19 +2822,17 @@ main:focus-visible {
 .result-vehicle-text span { color: var(--steel); font-size: 0.92rem; }
 .result-sizes { display: grid; gap: 8px; }
 .result-label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
-.ai-tag { padding: 2px 8px; border-radius: 999px; background: #e6eefc; color: var(--accent-dark); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .size-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .size-chip { display: grid; gap: 2px; min-width: 110px; padding: 8px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius-xs); background: var(--paper); }
 .size-chip strong { font-size: 1rem; letter-spacing: 0.02em; }
-.size-likelihood { color: var(--steel); font-size: 0.8rem; font-weight: 600; }
-.size-chip.is-likely { border-left-color: var(--green); }
-.size-chip.is-likely .size-likelihood { color: var(--green); }
-.size-chip.is-possible { border-left-color: #d99a00; }
-.size-chip.is-less-likely { border-left-color: var(--line); }
+.size-fit { color: var(--steel); font-size: 0.8rem; font-weight: 600; }
+.size-extra { color: var(--steel); font-size: 0.8rem; }
+.size-chip.is-standard { border-left-color: var(--green); }
+.size-chip.is-standard .size-fit { color: var(--green); }
 .result-hint { margin: 0; color: var(--steel); font-size: 0.88rem; }
 .vehicle-confirmation .result-vehicle { border: 0; padding: 0; background: transparent; }
-.enquiry-ai-sizes { margin: 4px 0 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--canvas); }
-.enquiry-ai-sizes[hidden] { display: none; }
+.enquiry-factory-sizes { margin: 4px 0 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--canvas); }
+.enquiry-factory-sizes[hidden] { display: none; }
 
 /* MOT funnel */
 .mot-due-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 22px; border: 1px solid #f0d48a; border-left: 6px solid #d99a00; border-radius: var(--radius-sm); background: #fff7e0; }
@@ -2868,5 +2866,4 @@ main:focus-visible {
 .size-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .is-choosing > .button { justify-self: start; }
 @media (max-width: 640px) { .is-choosing > .button { justify-self: stretch; } }
-.ai-tag { white-space: nowrap; }
 .size-chooser legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }

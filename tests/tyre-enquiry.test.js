@@ -58,6 +58,10 @@ assert.deepEqual(normalized, {
 });
 assert.equal(enquiry.normalizeTyreSize("245 / 35 ZR 18"), "245/35ZR18");
 assert.equal(enquiry.normalizeTyreSize("999/10R99"), "");
+assert.equal(enquiry.normalizeTyreSize("215/65 R16C 109/107 T"), "215/65R16C 109/107T");
+assert.equal(enquiry.normalizeTyreSize("215/65R16C"), "215/65R16C");
+assert.equal(enquiry.normalizeTyreSize("225/45r17 91v"), "225/45R17 91V");
+assert.equal(enquiry.normalizeTyreSize("225/45R17 <b>"), "");
 
 // Tyre details are optional.
 assert.doesNotThrow(() => enquiry.normalizeEnquiryInput({

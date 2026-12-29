@@ -15,10 +15,11 @@ from server import (
     DVLA_HOST,
     DVLA_PATH,
     MAX_DVLA_RESPONSE,
-    MAX_ONEAUTO_RESPONSE,
+    FitmentStore,
+    MAX_VDG_RESPONSE,
     MAX_REQUEST_BODY,
-    ONEAUTO_HOST,
-    ONEAUTO_PATH,
+    VDG_HOST,
+    VDG_PATH,
     ApiError,
     Handler,
     LookupCooldown,
@@ -241,13 +242,13 @@ class HandlerTests(unittest.TestCase):
     def test_runtime_config_exposes_only_browser_safe_values(self):
         handler = self.api_handler(path="/config.js?deployment=1")
         sentinel_dvla = "test-only-dvla-secret"
-        sentinel_oneauto = "test-only-oneauto-secret"
+        sentinel_vdg = "test-only-vdg-secret"
         sentinel_account = "test-only-tyrescope-account"
         sentinel_supplier = "test-only-supplier-secret"
         public_web3forms_key = "123e4567-e89b-42d3-a456-426614174111"
         env = {
             "DVLA_API_KEY": sentinel_dvla,
-            "ONEAUTO_API_KEY": sentinel_oneauto,
+            "VDG_API_KEY": sentinel_vdg,
             "TYRESCOPE_ACCOUNT_ID": sentinel_account,
             "TYRESCOPE_API_KEY": sentinel_supplier,
             "OSSETT_CONTACT_EMAIL": "team@example.test",
@@ -271,7 +272,7 @@ class HandlerTests(unittest.TestCase):
             },
         )
         self.assertNotIn(sentinel_dvla, body)
-        self.assertNotIn(sentinel_oneauto, body)
+        self.assertNotIn(sentinel_vdg, body)
         self.assertNotIn(sentinel_account, body)
         self.assertNotIn(sentinel_supplier, body)
         self.assertNotIn("backendBase", body)
@@ -322,7 +323,20 @@ class HandlerTests(unittest.TestCase):
         response = {
             "ok": True,
             "dvla": {"make": "FORD", "colour": "BLUE", "yearOfManufacture": 2020},
-            "tyres": {"fitments": [{"front": "225/45R17", "rear": "255/40R17"}]},
+            "tyres": {
+                    "fitments": [
+                        {
+                            "front": "225/45R17",
+                            "rear": "255/40R17",
+                            "frontRating": "",
+                            "rearRating": "",
+                            "frontPsi": None,
+                            "rearPsi": None,
+                            "runFlat": False,
+                            "standard": True,
+                        }
+                    ]
+                },
         }
         with patch("server.lookup_vehicle", return_value=response) as lookup:
             Handler.do_POST(handler)
@@ -439,6 +453,11 @@ class HandlerTests(unittest.TestCase):
 
 
 class LookupTests(unittest.TestCase):
+    def setUp(self):
+        store = patch("server.fitment_store", FitmentStore())
+        store.start()
+        self.addCleanup(store.stop)
+
     def test_cooldown_hashes_registration_and_scopes_by_client(self):
         cooldown = LookupCooldown(seconds=10, client_seconds=2)
         self.assertEqual(cooldown.check_and_record("192.0.2.1", "AB12CDE", now=100), 0)
@@ -471,7 +490,7 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, HTTPStatus.SERVICE_UNAVAILABLE)
         requester.assert_not_called()
 
-    def test_missing_oneauto_key_preserves_sanitized_dvla_result(self):
+    def test_missing_vdg_key_preserves_sanitized_dvla_result(self):
         requester = Mock(return_value=(200, None, {"make": "FORD"}))
         with patch.dict("os.environ", {"DVLA_API_KEY": "sentinel-a"}, clear=True):
             result = lookup_vehicle(VALID_PAYLOAD, requester=requester)
@@ -482,7 +501,7 @@ class LookupTests(unittest.TestCase):
 
     def test_uses_fixed_hosts_and_returns_only_sanitized_fields(self):
         sentinel_dvla = "test-only-dvla-secret"
-        sentinel_oneauto = "test-only-oneauto-secret"
+        sentinel_vdg = "test-only-vdg-secret"
         calls = []
         replies = iter(
             [
@@ -500,18 +519,16 @@ class LookupTests(unittest.TestCase):
                     200,
                     None,
                     {
-                        "success": True,
-                        "result": {
-                            "dvla_data": {
-                                "vehicle_identification_number": "VIN-MUST-NOT-LEAK",
-                                "engine_number": "ENGINE-MUST-NOT-LEAK",
-                            },
-                            "oe_data": {
-                                "modelIDs": [
+                        "ResponseInformation": {"StatusCode": 0, "IsSuccessStatusCode": True},
+                        "Results": {
+                            "VehicleDetails": {"Vin": "VIN-MUST-NOT-LEAK", "EngineNumber": "ENGINE-MUST-NOT-LEAK"},
+                            "TyreDetails": {
+                                "TyreDetailsList": [
                                     {
-                                        "tyre_size_front": "225/45 R17 91W",
-                                        "tyre_size_rear": "255/40R17",
-                                        "drd_model_name": "provider metadata",
+                                        "Vehicle": {"ModelName": "provider metadata"},
+                                        "IsStandardFitmentForVehicle": True,
+                                        "Front": {"Tyre": {"SectionWidthMm": 225, "AspectRatio": 45, "RimDiameterInches": 17}},
+                                        "Rear": {"Tyre": {"SectionWidthMm": 255, "AspectRatio": 40, "RimDiameterInches": 17}},
                                     }
                                 ]
                             },
@@ -527,7 +544,7 @@ class LookupTests(unittest.TestCase):
 
         with patch.dict(
             "os.environ",
-            {"DVLA_API_KEY": sentinel_dvla, "ONEAUTO_API_KEY": sentinel_oneauto},
+            {"DVLA_API_KEY": sentinel_dvla, "VDG_API_KEY": sentinel_vdg},
             clear=True,
         ):
             result = lookup_vehicle(VALID_PAYLOAD, requester=requester)
@@ -537,31 +554,44 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(calls[0][3]["x-api-key"], sentinel_dvla)
         self.assertEqual(calls[0][4], b'{"registrationNumber":"AB12CDE"}')
         self.assertEqual(calls[0][5], MAX_DVLA_RESPONSE)
-        self.assertEqual(calls[1][0:2], (ONEAUTO_HOST, "GET"))
+        self.assertEqual(calls[1][0:2], (VDG_HOST, "GET"))
         self.assertEqual(
             calls[1][2],
-            ONEAUTO_PATH + "?vehicle_registration_mark=AB12CDE",
+            VDG_PATH + f"?apikey={sentinel_vdg}&packagename=TyreDetails&vrm=AB12CDE",
         )
-        self.assertEqual(calls[1][3]["x-api-key"], sentinel_oneauto)
         self.assertIsNone(calls[1][4])
-        self.assertEqual(calls[1][5], MAX_ONEAUTO_RESPONSE)
+        self.assertEqual(calls[1][5], MAX_VDG_RESPONSE)
         self.assertEqual(
             result,
             {
                 "ok": True,
                 "dvla": {"make": "FORD", "colour": "BLUE", "yearOfManufacture": 2020},
                 "details": [
+                    ["Standard factory tyres", "225/45R17 front / 255/40R17 rear"],
                     ["Make", "FORD"],
                     ["Colour", "BLUE"],
                     ["Year of manufacture", "2020"],
                 ],
-                "tyres": {"fitments": [{"front": "225/45R17", "rear": "255/40R17"}]},
+                "tyres": {
+                    "fitments": [
+                        {
+                            "front": "225/45R17",
+                            "rear": "255/40R17",
+                            "frontRating": "",
+                            "rearRating": "",
+                            "frontPsi": None,
+                            "rearPsi": None,
+                            "runFlat": False,
+                            "standard": True,
+                        }
+                    ]
+                },
             },
         )
         serialized = json.dumps(result)
         for forbidden in (
             sentinel_dvla,
-            sentinel_oneauto,
+            sentinel_vdg,
             "VIN-MUST-NOT-LEAK",
             "ENGINE-MUST-NOT-LEAK",
             VALID_PAYLOAD["customerName"],
@@ -571,7 +601,7 @@ class LookupTests(unittest.TestCase):
             self.assertNotIn(forbidden, serialized)
 
     def test_dvla_timeout_and_invalid_registration_are_safely_mapped(self):
-        env = {"DVLA_API_KEY": "sentinel-a", "ONEAUTO_API_KEY": "sentinel-b"}
+        env = {"DVLA_API_KEY": "sentinel-a", "VDG_API_KEY": "sentinel-b"}
         with patch.dict("os.environ", env, clear=True):
             with self.assertRaises(ApiError) as timeout:
                 lookup_vehicle(
@@ -588,7 +618,7 @@ class LookupTests(unittest.TestCase):
             self.assertEqual(invalid.exception.status, HTTPStatus.BAD_REQUEST)
             self.assertNotIn("raw provider detail", invalid.exception.message)
 
-    def test_oneauto_transport_failure_returns_safe_partial_result(self):
+    def test_vdg_transport_failure_returns_safe_partial_result(self):
         calls = 0
 
         def requester(*_args):
@@ -600,25 +630,25 @@ class LookupTests(unittest.TestCase):
 
         with patch.dict(
             "os.environ",
-            {"DVLA_API_KEY": "sentinel-a", "ONEAUTO_API_KEY": "sentinel-b"},
+            {"DVLA_API_KEY": "sentinel-a", "VDG_API_KEY": "sentinel-b"},
             clear=True,
         ):
             result = lookup_vehicle(VALID_PAYLOAD, requester=requester)
         self.assertEqual(result["dvla"]["make"], "FORD")
         self.assertEqual(result["tyres"], {"error": "temporarily_unavailable"})
 
-    def test_oneauto_http_failures_preserve_sanitized_dvla_result(self):
-        for oneauto_status in (401, 403, 429, 500):
-            with self.subTest(oneauto_status=oneauto_status):
+    def test_vdg_http_failures_preserve_sanitized_dvla_result(self):
+        for vdg_status in (401, 403, 429, 500):
+            with self.subTest(vdg_status=vdg_status):
                 replies = iter(
                     [
                         (200, None, {"make": "FORD"}),
-                        (oneauto_status, "5", {"error": "private-provider-detail"}),
+                        (vdg_status, "5", {"error": "private-provider-detail"}),
                     ]
                 )
                 with patch.dict(
                     "os.environ",
-                    {"DVLA_API_KEY": "sentinel-a", "ONEAUTO_API_KEY": "sentinel-b"},
+                    {"DVLA_API_KEY": "sentinel-a", "VDG_API_KEY": "sentinel-b"},
                     clear=True,
                 ):
                     result = lookup_vehicle(

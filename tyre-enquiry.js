@@ -44,14 +44,16 @@
   function normalizeTyreSize(value) {
     const candidate = cleanText(value, 32).toUpperCase();
     if (!candidate || candidate === "N/A") return "";
-    const match = candidate.match(/^(\d{3})\s*\/\s*(\d{2,3})\s*(ZR|R)\s*(\d{2}(?:[.,]5)?)$/);
+    const match = candidate.match(/^(\d{3})\s*\/\s*(\d{2,3})\s*(ZR|R)\s*(\d{2}(?:[.,]5)?)\s*(C(?![A-Z]))?\s*(\d{2,3}(?:\/\d{2,3})?\s*(?:[A-Z][1-8]?|\([WY]\)))?$/);
     if (!match) return "";
     const width = Number(match[1]);
     const profile = Number(match[2]);
     const rim = Number(match[4].replace(",", "."));
     if (width < 95 || width > 455 || profile < 20 || profile > 100 || rim < 10 || rim > 30) return "";
     const rimText = Number.isInteger(rim) ? String(rim) : String(rim);
-    return `${width}/${profile}${match[3]}${rimText}`;
+    // Keep the van "C" and the load/speed rating; both matter when ordering.
+    const rating = match[6] ? ` ${match[6].replace(/\s+/g, "")}` : "";
+    return `${width}/${profile}${match[3]}${rimText}${match[5] || ""}${rating}`;
   }
 
   function integerQuantity(value, field) {
@@ -80,8 +82,8 @@
     const vehicleYear = cleanText(input.vehicleYear, 8);
     const vehicleDetails = (Array.isArray(input.vehicleDetails) ? input.vehicleDetails : [])
       .filter((pair) => Array.isArray(pair) && pair.length === 2)
-      .slice(0, 30)
-      .map(([label, value]) => [cleanText(label, 40), cleanText(value, 80)])
+      .slice(0, 40)
+      .map(([label, value]) => [cleanText(label, 40), cleanText(value, 120)])
       .filter(([label, value]) => label && value);
     const frontTyreSize = normalizeTyreSize(input.frontTyreSize);
     const rearTyreSize = normalizeTyreSize(input.rearTyreSize);
@@ -214,7 +216,7 @@
       `Registration: ${payload.registration}`,
       `Details: ${vehicle}`,
       ...(payload.vehicleDetails && payload.vehicleDetails.length
-        ? ["", "DVLA details", ...payload.vehicleDetails.map(([label, value]) => `${label}: ${value}`)]
+        ? ["", "Vehicle details", ...payload.vehicleDetails.map(([label, value]) => `${label}: ${value}`)]
         : []),
       "",
       "Tyres requested",

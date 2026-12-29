@@ -542,7 +542,7 @@
         <fieldset class="enquiry-step" data-enquiry-step="2" hidden disabled>
           <legend><span>Step 2</span></legend><h2>Choose tyre details</h2>
           <div class="vehicle-confirmation" data-enquiry-vehicle-summary role="status"></div>
-          <div class="enquiry-ai-sizes" data-enquiry-ai-sizes hidden></div>
+          <div class="enquiry-factory-sizes" data-enquiry-factory-sizes hidden></div>
           <p class="enquiry-step-intro" data-enquiry-fitment-note>Choose a suggested size or enter the size printed on your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.</p>
           <div class="tyre-axle-grid">
             <section class="tyre-axle" aria-labelledby="front-tyre-heading">
@@ -1169,14 +1169,14 @@
 
     const resetDetailSteps = () => {
       vehicle = null;
-      const aiSizesBox = form.querySelector("[data-enquiry-ai-sizes]");
-      if (aiSizesBox) {
-        aiSizesBox.replaceChildren();
-        aiSizesBox.hidden = true;
+      const factorySizesBox = form.querySelector("[data-enquiry-factory-sizes]");
+      if (factorySizesBox) {
+        factorySizesBox.replaceChildren();
+        factorySizesBox.hidden = true;
       }
       lookupRegistration = "";
-      setSelectOptions(frontSelect, []);
-      setSelectOptions(rearSelect, []);
+      setSelectOptions(frontSelect, {});
+      setSelectOptions(rearSelect, {});
       form.elements.namedItem("frontTyreManual").value = "";
       form.elements.namedItem("rearTyreManual").value = "";
       form.elements.namedItem("frontQuantity").value = "0";
@@ -1198,11 +1198,9 @@
       setProgress(1);
     };
 
-    const setSelectOptions = (select, values, labels = {}) => {
+    const setSelectOptions = (select, choices) => {
       select.replaceChildren(new Option("Not sure / enter manually below", ""));
-      [...new Set(values.filter(Boolean))].forEach((value) => {
-        select.add(new Option(labels[value] ? `${value} — ${labels[value]}` : value, value));
-      });
+      Object.entries(choices).forEach(([value, label]) => select.add(new Option(`${value} — ${label}`, value)));
     };
 
     const showVehicle = (result, registration, manual = false) => {
@@ -1228,22 +1226,12 @@
       );
       summary.tabIndex = -1;
 
-      const pairs = manual ? [] : result.fitment.pairs || [];
-      const allSizes = manual ? [] : result.fitment.sizes || [];
-      const frontSizes = pairs.map((pair) => pair.front || pair.rear).filter(Boolean);
-      const rearSizes = pairs.map((pair) => pair.rear || pair.front).filter(Boolean);
-      const labels = manual ? {} : sizeLikelihoods(result.fitment);
-      const aiSizes = form.querySelector("[data-enquiry-ai-sizes]");
-      const suggested = manual ? [] : [...new Set([...frontSizes, ...rearSizes, ...allSizes])];
-      if (suggested.length && Object.keys(labels).length) {
-        aiSizes.replaceChildren(sizeEstimateBlock(suggested, labels));
-        aiSizes.hidden = false;
-      } else {
-        aiSizes.replaceChildren();
-        aiSizes.hidden = true;
-      }
-      setSelectOptions(frontSelect, frontSizes.length ? frontSizes : allSizes, labels);
-      setSelectOptions(rearSelect, rearSizes.length ? rearSizes : allSizes, labels);
+      const factorySizes = form.querySelector("[data-enquiry-factory-sizes]");
+      const factoryOptions = manual ? [] : fitmentOptions(result.fitment);
+      factorySizes.replaceChildren(...(factoryOptions.length ? [factorySizesBlock(factoryOptions)] : []));
+      factorySizes.hidden = !factoryOptions.length;
+      setSelectOptions(frontSelect, manual ? {} : axleChoices(result.fitment, "front"));
+      setSelectOptions(rearSelect, manual ? {} : axleChoices(result.fitment, "rear"));
 
       const fitmentNote = form.querySelector("[data-enquiry-fitment-note]");
       if (manual) {
@@ -1701,14 +1689,42 @@
     status.append(phone, document.createTextNode("."));
   }
 
-  const LIKELIHOOD_WORDS = { high: "likely", medium: "possible", low: "less likely" };
+  function tyreText(size, rating) {
+    if (!size) return "";
+    return String(rating).startsWith("C") ? `${size}${rating}` : [size, rating].filter(Boolean).join(" ");
+  }
 
-  function sizeLikelihoods(fitment) {
+  // One entry per factory fitment, so staggered front/rear sizes stay together.
+  function fitmentOptions(fitment) {
+    const options = [];
+    for (const pair of (fitment && fitment.pairs) || []) {
+      const front = tyreText(pair.front, pair.frontRating);
+      const rear = tyreText(pair.rear, pair.rearRating);
+      const text = front === rear
+        ? front
+        : [front && `${front} front`, rear && `${rear} rear`].filter(Boolean).join(" / ");
+      if (options.some((option) => option.text === text && option.runFlat === pair.runFlat)) continue;
+      const { frontPsi, rearPsi } = pair;
+      const pressure = frontPsi && rearPsi
+        ? frontPsi === rearPsi ? `${frontPsi} psi` : `${frontPsi} psi front, ${rearPsi} psi rear`
+        : "";
+      options.push({
+        text,
+        runFlat: pair.runFlat,
+        standard: pair.standard,
+        fit: pair.standard ? "Standard fit" : "Optional fit",
+        extra: [pair.runFlat ? "Run-flat" : "", pressure].filter(Boolean).join(" · "),
+      });
+    }
+    return options.slice(0, 6);
+  }
+
+  // Dropdown choices for one axle ("front" or "rear"), labelled for that axle only.
+  function axleChoices(fitment, axle) {
     const labels = {};
     for (const pair of (fitment && fitment.pairs) || []) {
-      const word = LIKELIHOOD_WORDS[pair.likelihood];
-      if (!word) continue;
-      for (const size of [pair.front, pair.rear]) if (size && !labels[size]) labels[size] = word;
+      const text = tyreText(pair[axle], pair[`${axle}Rating`]);
+      if (text && !labels[text]) labels[text] = pair.standard ? "standard fit" : "optional fit";
     }
     return labels;
   }
@@ -1728,20 +1744,20 @@
     return card;
   }
 
-  function sizeEstimateBlock(sizes, likelihoods) {
+  function fillSizeChip(chip, option) {
+    chip.append(el("strong", "", option.text));
+    if (option.fit) chip.append(el("span", "size-fit", option.fit));
+    if (option.extra) chip.append(el("span", "size-extra", option.extra));
+    if (option.standard) chip.classList.add("is-standard");
+    return chip;
+  }
+
+  function factorySizesBlock(options) {
     const block = el("div", "result-sizes");
-    const head = el("p", "result-label", "Estimated tyre size ");
-    head.append(el("span", "ai-tag", "AI estimate"));
-    block.append(head);
+    block.append(el("p", "result-label", options.length > 1 ? "Factory tyre sizes" : "Factory tyre size"));
     const list = el("ul", "size-chips");
-    sizes.forEach((size) => {
-      const word = likelihoods[size];
-      const item = el("li", `size-chip${word ? ` is-${word.replace(" ", "-")}` : ""}`);
-      item.append(el("strong", "", size));
-      if (word) item.append(el("span", "size-likelihood", word.charAt(0).toUpperCase() + word.slice(1)));
-      list.append(item);
-    });
-    block.append(list, el("p", "result-hint", "Please check the size printed on your tyre sidewall."));
+    options.forEach((option) => list.append(fillSizeChip(el("li", "size-chip"), option)));
+    block.append(list, el("p", "result-hint", "Wheels may have been changed, so please check the size printed on your tyre sidewall."));
     return block;
   }
 
@@ -1758,9 +1774,8 @@
           .map(String)
           .join(" · ")
       : "";
-    const sizes = result && result.fitment.status === "available" ? result.fitment.sizes : [];
-    const likelihoods = result ? sizeLikelihoods(result.fitment) : {};
-    const describe = (size) => (likelihoods[size] ? `${size} (${likelihoods[size]})` : size);
+    const sizes = result && result.fitment.status === "available" ? fitmentOptions(result.fitment) : [];
+    const describe = (option) => `${option.text} (${option.fit.toLowerCase()})`;
 
     const send = async (chosen) => {
       status.className = "form-status";
@@ -1775,8 +1790,8 @@
         `Vehicle: ${vehicle || "Not found by lookup"}`,
         "",
         "TYRES",
-        `AI suggested sizes: ${sizes.length ? sizes.map(describe).join(", ") : "None available"}`,
-        `Customer selected: ${chosen ? describe(chosen) : sizes.length ? "Not sure" : "Not asked (no suggestions)"}`,
+        `Factory sizes: ${sizes.length ? sizes.map(describe).join(", ") : "None available"}`,
+        `Customer selected: ${chosen ? describe(chosen) : sizes.length ? "Not sure" : "Not asked (no factory sizes found)"}`,
         "Please confirm the size with the customer before ordering.",
         ...(result && result.vehicle.details && result.vehicle.details.length
           ? ["", "DVLA & MOT DETAILS", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`)]
@@ -1794,7 +1809,7 @@
       }
       status.className = "form-status is-success has-result";
       const summary = el("p", "result-next", chosen
-        ? `Your size: ${chosen}. We'll double-check it when we call.`
+        ? `Your size: ${chosen.text}. We'll double-check it when we call.`
         : sizes.length ? "No problem — we'll confirm your tyre size when we call." : "");
       status.replaceChildren(
         sentConfirmation("Enquiry sent", `Thanks — we'll call you on ${values.phone} about stock and pricing.`),
@@ -1804,38 +1819,32 @@
     };
 
     if (!sizes.length) {
-      await send("");
+      await send(null);
       return;
     }
 
     // Let the customer confirm a size (or say they're not sure) before sending.
     status.className = "form-status has-result is-choosing";
     const chooser = el("fieldset", "size-chooser");
-    const legend = el("legend", "result-label", "Which size is on your tyre? ");
-    legend.append(el("span", "ai-tag", "AI estimate"));
-    chooser.append(legend);
+    chooser.append(el("legend", "result-label", "Which size is on your tyre?"));
     const group = `size-${Math.random().toString(36).slice(2, 8)}`;
     const options = el("div", "size-chips");
-    const addOption = (value, main, sub, word) => {
-      const option = el("label", `size-chip size-option${word ? ` is-${word.replace(" ", "-")}` : ""}`);
+    const addOption = (value, option) => {
+      const chip = el("label", "size-chip size-option");
       const radio = el("input");
       Object.assign(radio, { type: "radio", name: group, value, checked: value === "" });
-      option.append(radio, el("strong", "", main));
-      if (sub) option.append(el("span", "size-likelihood", sub));
-      options.append(option);
+      chip.append(radio);
+      options.append(fillSizeChip(chip, option));
     };
-    sizes.forEach((size) => {
-      const word = likelihoods[size];
-      addOption(size, size, word ? word.charAt(0).toUpperCase() + word.slice(1) : "", word);
-    });
-    addOption("", "I'm not sure", "We'll work it out", "");
+    sizes.forEach((option, index) => addOption(String(index), option));
+    addOption("", { text: "I'm not sure", extra: "We'll work it out" });
     chooser.append(options, el("p", "result-hint", "Check the size printed on your tyre sidewall. Not sure? Just send — we'll confirm it for you."));
     const confirm = el("button", "button button-dark", "Send enquiry");
     confirm.type = "button";
     confirm.addEventListener("click", async () => {
       confirm.disabled = true;
       const picked = chooser.querySelector(`input[name="${group}"]:checked`);
-      await send(picked ? picked.value : "");
+      await send(picked && picked.value !== "" ? sizes[Number(picked.value)] : null);
     });
     status.replaceChildren(vehicleCard(values.registration, result ? result.vehicle : null), chooser, confirm);
   }

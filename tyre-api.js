@@ -287,6 +287,14 @@
     return typeof value === "string" || typeof value === "number" ? value : null;
   }
 
+  function ratingText(value) {
+    return typeof value === "string" && /^[A-Z0-9/() ]{1,16}$/.test(value) ? value : "";
+  }
+
+  function pressureValue(value) {
+    return Number.isInteger(value) && value >= 10 && value <= 120 ? value : null;
+  }
+
   function classifyFitment(value) {
     if (value == null) {
       return {
@@ -312,9 +320,16 @@
       const front = extractTyreSizes(pair.front, { limit: 1 })[0] || "";
       const rear = extractTyreSizes(pair.rear, { limit: 1 })[0] || "";
       if (!front && !rear) return null;
-      return ["high", "medium", "low"].includes(pair.likelihood)
-        ? Object.freeze({ front, rear, likelihood: pair.likelihood })
-        : Object.freeze({ front, rear });
+      return Object.freeze({
+        front,
+        rear,
+        frontRating: ratingText(pair.frontRating),
+        rearRating: ratingText(pair.rearRating),
+        frontPsi: pressureValue(pair.frontPsi),
+        rearPsi: pressureValue(pair.rearPsi),
+        runFlat: pair.runFlat === true,
+        standard: pair.standard === true,
+      });
     }).filter(Boolean);
     return {
       status: sizes.length ? "available" : "no-sizes",
@@ -410,8 +425,8 @@
               details: Array.isArray(parsed.body.details)
                 ? parsed.body.details
                   .filter((pair) => Array.isArray(pair) && pair.length === 2)
-                  .slice(0, 30)
-                  .map(([label, value]) => [String(label).slice(0, 40), String(value).slice(0, 80)])
+                  .slice(0, 40)
+                  .map(([label, value]) => [String(label).slice(0, 40), String(value).slice(0, 120)])
                 : [],
             },
             fitment: classifyFitment(parsed.body.tyres),

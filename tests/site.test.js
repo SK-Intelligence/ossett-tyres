@@ -100,7 +100,7 @@ test("posts the exact lookup request and separates vehicle and fitment data", as
       return mockResponse(200, {
         ok: true,
         dvla: { make: "Ford", colour: "Blue", yearOfManufacture: 2020 },
-        tyres: { fitments: [{ front: "225/45 R17 91W", rear: "255/40R17" }] },
+        tyres: { fitments: [{ front: "225/45 R17 91W", rear: "255/40R17", frontRating: "91W", rearRating: "<b>", frontPsi: 35, rearPsi: 999, standard: true }] },
       });
     },
   });
@@ -127,7 +127,10 @@ test("posts the exact lookup request and separates vehicle and fitment data", as
   );
   assert.equal(result.fitment.status, "available");
   assert.deepEqual(result.fitment.sizes, ["225/45R17", "255/40R17"]);
-  assert.deepEqual(result.fitment.pairs, [{ front: "225/45R17", rear: "255/40R17" }]);
+  assert.deepEqual(result.fitment.pairs, [{
+    front: "225/45R17", rear: "255/40R17", frontRating: "91W", rearRating: "",
+    frontPsi: 35, rearPsi: null, runFlat: false, standard: true,
+  }]);
   assert.equal("raw" in result, false);
   assert.equal("raw" in result.vehicle, false);
 });
@@ -136,7 +139,7 @@ test("distinguishes a found vehicle from unavailable or unrecognized fitment", a
   const unavailable = await clientReturning(200, {
     ok: true,
     dvla: { make: "Ford" },
-    tyres: { error: "Tyre API key not configured (ONEAUTO_API_KEY)" },
+    tyres: { error: "Tyre API key not configured (VDG_API_KEY)" },
   }).lookup(validInput);
   assert.equal(unavailable.vehicle.status, "found");
   assert.equal(unavailable.fitment.status, "unavailable");

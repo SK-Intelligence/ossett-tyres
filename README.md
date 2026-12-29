@@ -1,6 +1,6 @@
 # Ossett Tyres
 
-A dependency-free Ossett Tyres website with a small client-side application, Python server/API boundary, existing DVLA/One Auto vehicle lookup, and a configurable TyreScope ecommerce boundary. No package installation or compile build step is required.
+A dependency-free Ossett Tyres website with a small client-side application, Python server/API boundary, existing DVLA/Vehicle Data Global vehicle lookup, and a configurable TyreScope ecommerce boundary. No package installation or compile build step is required.
 
 ## Run locally
 
@@ -61,13 +61,13 @@ The site serves a same-origin `POST /api/dvla` endpoint. The frontend sends:
 }
 ```
 
-The Python server validates that payload, requests vehicle data from DVLA, requests OE tyre fitment data from One Auto API, and returns only the make, colour, year, and sanitized tyre sizes needed by the page. Provider responses, API keys, VINs, engine numbers, and customer contact details are never returned to the browser.
+The Python server validates that payload, requests vehicle data from DVLA, requests OE tyre fitment data from Vehicle Data Global, and returns only the make, colour, year, and sanitized tyre fitments (size, rating, pressure) needed by the page. Provider responses, API keys, VINs, engine numbers, and customer contact details are never returned to the browser.
 
 Configure these names in your deployment platform's secret manager:
 
 ```text
 DVLA_API_KEY
-ONEAUTO_API_KEY
+VDG_API_KEY
 ```
 
 TyreScope and future procurement configuration is documented in
@@ -76,14 +76,14 @@ TyreScope embed is intentionally disabled until Ossett receives the official
 account-specific installation URL/snippet. No TyreScope/Bond supplier API calls
 are implemented without an official contract.
 
-Never add live values to `config.js`, `.env.example`, source files, or Git. The committed `.env.example` contains blank placeholders only. A local `.env` file is ignored, but this dependency-free server does not load it automatically; export the variables into the process environment before running `npm start`. If the DVLA key is absent, the endpoint returns a safe `503` error. If only the One Auto key is absent or its service is unavailable, the page still shows sanitized vehicle details and directs the visitor to call for tyre sizing and stock.
+Never add live values to `config.js`, `.env.example`, source files, or Git. The committed `.env.example` contains blank placeholders only. A local `.env` file is ignored, but this dependency-free server does not load it automatically; export the variables into the process environment before running `npm start`. If the DVLA key is absent, the endpoint returns a safe `503` error. If only the Vehicle Data Global key is absent or its service is unavailable, the page still shows sanitized vehicle details and directs the visitor to call for tyre sizing and stock.
 
 The endpoint is intentionally same-origin and does not enable CORS. It enforces a small JSON request limit, strict input validation, upstream timeouts and response limits, and sanitizes all provider data before responding.
 
 General enquiries post to Web3Forms with the same `WEB3FORMS_ACCESS_KEY`. If that key is not configured, the form falls back to a pre-filled `mailto:` handoff.
 
 The standalone tyre-enquiry route is separate from TyreScope. It uses the same
-DVLA/One Auto lookup, then collects front/rear tyre sizes, quantities, budget,
+DVLA/Vehicle Data Global lookup, then collects front/rear tyre sizes, quantities, budget,
 brand preference and customer contact details. The browser validates the
 complete request and posts it directly to Web3Forms' official submission
 endpoint. This follows Web3Forms' supported client-side integration model; no
@@ -124,17 +124,16 @@ It reports JavaScript errors, broken images and internal links, duplicate IDs, a
 
 - `PORT` changes the server port from the default `4173`.
 - `DVLA_API_KEY` configures the server-side DVLA Vehicle Enquiry request.
-- `ONEAUTO_API_KEY` configures the server-side One Auto OE tyre-fitment request.
+- `VDG_API_KEY` configures the server-side Vehicle Data Global (VDG)
+  `TyreDetails` lookup. Successful lookups are paid for from prepaid credit.
+  Sandbox keys only accept registrations containing the letter "A" and must not
+  be used on the public site.
+- `VDG_DAILY_LIMIT` caps paid VDG lookups per day (default `100`; `0` turns them
+  off). It is counted in memory per server instance, so it is a safety net, not
+  an exact limit. Results are reused until midnight, the longest VDG allows.
 - `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_SCOPE`, `MOT_TOKEN_URL`
   configure the DVSA MOT History API (model, MOT history and advisories). When
   unset, lookups still work and simply omit MOT data.
-- AI tyre-size suggestions (optional; nothing changes when unset). Either an
-  OpenAI-compatible API serving open models (Hugging Face router, Groq,
-  OpenRouter, or a self-hosted Ollama with HTTPS): `LLM_BASE_URL` (e.g.
-  `https://router.huggingface.co/v1`), `LLM_API_KEY`, `LLM_MODEL`; or Gemini:
-  `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Suggestions use make, model,
-  year, engine and fuel, are validated as real tyre sizes, labelled as
-  estimates and cached.
 - `WEB3FORMS_ACCESS_KEY` supplies the browser-safe Web3Forms public access key
   used for standalone tyre-enquiry email delivery.
 - `OSSETT_CONTACT_EMAIL` changes the general-enquiry email address.
@@ -149,7 +148,7 @@ supplier results, and in-memory persistence are test-only; production never
 selects them silently.
 
 The server generates `/config.js` with browser-safe contact configuration and
-the public Web3Forms access key at request time. Private DVLA, One Auto,
+the public Web3Forms access key at request time. Private DVLA, Vehicle Data Global,
 TyreScope and supplier credentials remain process-only and are never included
 in that response. `config.js` remains a safe local-file fallback with blank
 third-party configuration; `.vercelignore` keeps it out of Vercel deployments so

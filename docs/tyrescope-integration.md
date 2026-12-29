@@ -32,7 +32,7 @@ The dashed handoff is not active because no documented TyreScope order payload, 
 
 ## Customer flow
 
-The established `/order-your-tyres-online` route is the canonical tyre page. It retains the Ossett header, footer, fitting explanation, trust/support copy, call fallback, and the existing DVLA/One Auto enquiry.
+The established `/order-your-tyres-online` route is the canonical tyre page. It retains the Ossett header, footer, fitting explanation, trust/support copy, call fallback, and the existing DVLA/Vehicle Data Global enquiry.
 
 When `TYRESCOPE_EMBED_URL` contains the official HTTPS account-specific embed URL, the page loads the ecommerce experience lazily. It maintains a stable loading state and exposes a titled iframe. A load error or timeout reveals the existing vehicle lookup and direct workshop contact route instead of leaving an empty frame.
 
@@ -166,7 +166,7 @@ Application-defined names (not claimed to be official TyreScope names):
 | `PROCUREMENT_CURRENCY` | Server-only | `GBP` |
 | `PROCUREMENT_EXACT_SKU_REQUIRED` | Server-only | `true` |
 
-Existing `DVLA_API_KEY`, `ONEAUTO_API_KEY`, `OSSETT_CONTACT_EMAIL`, and `OSSETT_PHONE` behavior is unchanged.
+Existing `DVLA_API_KEY`, `VDG_API_KEY`, `OSSETT_CONTACT_EMAIL`, and `OSSETT_PHONE` behavior is unchanged.
 
 ## Testing
 
@@ -175,7 +175,7 @@ npm run check
 npm test
 ```
 
-Tests use mock inventory/supplier adapters that are explicitly marked test-only. They never contact TyreScope, Bond, Fastrac, DVLA, or One Auto and cannot create a real purchase.
+Tests use mock inventory/supplier adapters that are explicitly marked test-only. They never contact TyreScope, Bond, Fastrac, DVLA, or Vehicle Data Global and cannot create a real purchase.
 
 For browser testing, use a mocked HTTPS iframe response and a test-only `TYRESCOPE_EMBED_URL`; do not use a live order-capable account.
 
