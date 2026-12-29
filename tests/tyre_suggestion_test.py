@@ -192,6 +192,11 @@ class TyreSuggestionTests(unittest.TestCase):
             self.assertTrue(result["tyres"]["estimated"])
             self.assertEqual(result["details"][0], ["AI tyre size estimate (confirm)", "205/55R16 (likely)"])
 
+    def test_paid_lookup_is_skipped_once_the_time_is_spent(self):
+        with patch("server.LOOKUP_BUDGET_SECONDS", 1):
+            _result, hosts = self._lookup_with_vdg((500, None, None))
+        self.assertNotIn(VDG_HOST, hosts)
+
 
 if __name__ == "__main__":
     unittest.main()

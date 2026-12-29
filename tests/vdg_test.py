@@ -1,5 +1,7 @@
 import contextlib
 import io
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -113,6 +115,19 @@ class LookupTests(unittest.TestCase):
         with patch("server._vdg_day", return_value=("a", "b")):
             lookup_fitments("AB12CDE", "k", request)
         self.assertEqual(len(self.calls), 2)
+
+    def test_simultaneous_lookups_of_one_vehicle_are_paid_for_once(self):
+        def slow(*args):
+            self.calls.append(args)
+            time.sleep(0.05)
+            return 200, None, reply([record(axle())])
+
+        threads = [threading.Thread(target=lookup_fitments, args=("AB12CDE", "k", slow)) for _ in range(6)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(len(self.calls), 1)
 
     def test_daily_limit_stops_paid_calls(self):
         request = self.requester((200, None, reply([record(axle())])))

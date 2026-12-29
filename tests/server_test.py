@@ -31,6 +31,7 @@ from server import (
     lookup_vehicle,
     normalise_lookup_payload,
     runtime_config,
+    visitor_key,
 )
 
 
@@ -430,6 +431,18 @@ class HandlerTests(unittest.TestCase):
         self.assertIn(call("Retry-After", "2"), rotated.send_header.call_args_list)
         slots.release.assert_called_once_with()
         lookup.assert_not_called()
+
+    def test_visitors_are_separated_by_vercels_address_header(self):
+        def key(address, **env):
+            handler = Mock(headers={"x-real-ip": address}, client_address=("127.0.0.1", 1))
+            with patch.dict("os.environ", env, clear=True):
+                return visitor_key(handler)
+
+        self.assertEqual(key("203.0.113.5", VERCEL="1"), "203.0.113.5")
+        self.assertNotEqual(key("203.0.113.5", VERCEL="1"), key("203.0.113.6", VERCEL="1"))
+        self.assertEqual(key("not-an-ip", VERCEL="1"), "127.0.0.1")
+        # Outside Vercel a visitor could set this header themselves.
+        self.assertEqual(key("203.0.113.5"), "127.0.0.1")
 
     def test_post_uses_json_errors_for_unknown_routes(self):
         handler = self.api_handler(path="/api/missing")

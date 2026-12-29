@@ -3,6 +3,7 @@
 
 import http.client
 import hashlib
+import ipaddress
 import json
 import math
 import mimetypes
@@ -156,6 +157,22 @@ class UpstreamError(Exception):
         super().__init__(kind)
         self.kind = kind
         self.status = int(status or 0)
+
+
+def visitor_key(handler):
+    """Identify the visitor for rate limiting.
+
+    Vercel proxies every request from localhost and sets x-real-ip itself, so
+    visitors cannot spoof it there. Elsewhere the header is not trusted.
+    """
+
+    if os.environ.get("VERCEL"):
+        try:
+            return str(ipaddress.ip_address(handler.headers.get("x-real-ip", "").strip()))
+        except ValueError:
+            pass
+    address = getattr(handler, "client_address", None)
+    return address[0] if address else "unknown"
 
 
 class LookupCooldown:
@@ -840,6 +857,7 @@ class FitmentStore:
     def __init__(self):
         self._lock = threading.Lock()
         self._salt = os.urandom(16)
+        self._call_locks = [threading.Lock() for _ in range(32)]
         self._day = None
         self._results = {}
         self._paid_day = None
@@ -859,6 +877,11 @@ class FitmentStore:
         with self._lock:
             self._roll()
             return self._results.get(self._key(registration))
+
+    def call_lock(self, registration):
+        """Make simultaneous lookups of one registration share one paid call."""
+
+        return self._call_locks[self._key(registration)[0] % len(self._call_locks)]
 
     def reserve(self, limit):
         with self._lock:
@@ -897,6 +920,11 @@ def _vdg_daily_limit():
 def lookup_fitments(registration, api_key, requester=request_upstream_json):
     """Return factory tyre fitments, or a safe error when VDG is unavailable."""
 
+    with fitment_store.call_lock(registration):
+        return _lookup_fitments(registration, api_key, requester)
+
+
+def _lookup_fitments(registration, api_key, requester):
     cached = fitment_store.get(registration)
     if cached is not None:
         return cached
@@ -1216,7 +1244,8 @@ def lookup_vehicle(payload, requester=request_upstream_json):
         details = details + mot_details(mot)
 
     tyres = {"error": "temporarily_unavailable"}
-    if vdg_key:
+    # Never pay for an answer the browser will no longer be waiting for.
+    if vdg_key and LOOKUP_BUDGET_SECONDS - (time.monotonic() - started) > MIN_ESTIMATE_SECONDS:
         tyres = lookup_fitments(registration, vdg_key, requester)
     if tyres.get("fitments"):
         tyre_details = fitment_details(tyres["fitments"])
@@ -1419,11 +1448,7 @@ class Handler(SimpleHTTPRequestHandler):
             request_payload = read_request_json(
                 self, normalise_check_payload if is_check else normalise_lookup_payload
             )
-            client_key = (
-                self.client_address[0]
-                if getattr(self, "client_address", None)
-                else "unknown"
-            )
+            client_key = visitor_key(self)
             if not lookup_slots.acquire(blocking=False):
                 raise ApiError(
                     503,
