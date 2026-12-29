@@ -116,6 +116,8 @@ TYRE_SIZE_PATTERN = re.compile(
 )
 LOAD_INDEX_PATTERN = re.compile(r"\d{2,3}(?:/\d{2,3})?")
 SPEED_INDEX_PATTERN = re.compile(r"[A-Z][1-8]?|\([WY]\)")
+# MOT testers write sizes loosely: 235/60/18, 235/60 R18 or 215 / 65 R16C.
+MOT_TYRE_SIZE_PATTERN = re.compile(r"\b(\d{3})\s*/\s*(\d{2})\s*/?\s*(?:Z?R)?\s*(\d{2})(C?)\b", re.IGNORECASE)
 COMMERCIAL_TYRE_PATTERN = re.compile(r"R\s*\d{2}(?:\.5)?\s*C\b", re.IGNORECASE)
 VDG_NO_RESULTS = 2
 VDG_PLATE_IN_RETENTION = 21
@@ -611,6 +613,31 @@ def _vdg_axle(axle):
     return size, rating, None if psi is None else round(psi)
 
 
+def _vdg_partial(records):
+    """Describe measurements VDG did return when none add up to a full size."""
+
+    hints = []
+    for record in records:
+        for name in ("Front", "Rear"):
+            axle = record.get(name)
+            tyre = axle.get("Tyre") if isinstance(axle, dict) else None
+            if not isinstance(tyre, dict):
+                continue
+            parts = []
+            for label, field, low, high in (
+                ("width", "SectionWidthMm", 95, 455),
+                ("profile", "AspectRatio", 20, 100),
+                ("rim", "RimDiameterInches", 10, 30),
+            ):
+                number = _vdg_number(tyre.get(field))
+                if number and low <= tyre[field] <= high:
+                    parts.append(f"{label} {number}")
+            hint = f"{name.lower()} {', '.join(parts)}"
+            if parts and hint not in hints:
+                hints.append(hint)
+    return hints[:4]
+
+
 def sanitize_vdg_response(payload):
     """Return factory fitments only, standard fitment first."""
 
@@ -666,7 +693,8 @@ def sanitize_vdg_response(payload):
                 "standard": record.get("IsStandardFitmentForVehicle") is True,
             }
         )
-    return {"fitments": fitments[:24]}
+    hints = [] if fitments else _vdg_partial(records)
+    return {"fitments": fitments[:24], **({"partial": hints} if hints else {})}
 
 
 def _parse_retry_after(value):
@@ -835,6 +863,26 @@ def mot_details(mot):
         for note in tyre_notes[:5]:
             details.append(["MOT tyre note", note])
     return details
+
+
+def mot_tyre_sizes(mot):
+    """Return tyre sizes testers wrote in MOT notes, newest first, such as 235/60R18 front (2024-05)."""
+
+    sizes = []
+    seen = set()
+    for test in (mot or {}).get("tests") or []:
+        for defect in test.get("defects", []):
+            text = defect["text"].lower()
+            axles = [name for name in ("front", "rear") if name in text]
+            axle = f" {axles[0]}" if len(axles) == 1 else ""
+            for width, aspect, rim, van in MOT_TYRE_SIZE_PATTERN.findall(text):
+                size = canonical_tyre_size(f"{width}/{aspect}R{rim}")
+                if not size or int(rim) > 24 or (size, axle) in seen:
+                    continue
+                seen.add((size, axle))
+                date = (test.get("date") or "")[:7]
+                sizes.append(f"{size}{van.upper()}{axle}" + (f" ({date})" if date else ""))
+    return sizes[:4]
 
 
 def _vdg_day(now=None):
@@ -1117,6 +1165,10 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
         value = _clean_text(str(facts.get(name))) if facts.get(name) not in (None, "") else None
         if value:
             lines.append(f"{label}: {value[:limit]}")
+    # Both lists are rebuilt from validated numbers, never copied from free text.
+    for label, name in (("Tyre sizes noted at MOT, newest first", "motSizes"), ("Partial factory data", "partial")):
+        if facts.get(name):
+            lines.append(f"{label}: {'; '.join(facts[name])}")
     key = tuple(line.upper() for line in lines)
     with _tyre_suggestion_lock:
         if key in _tyre_suggestion_cache:
@@ -1125,7 +1177,9 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
     prompt = (
         "You are an experienced UK tyre fitter. Using the DVLA and DVSA MOT data below for a UK-registered "
         "vehicle, work out the original-equipment tyre size it most likely has. Use engine size, fuel, CO2, "
-        "year and type approval to narrow down the trim and wheel size. Give your single best guess first, "
+        "year and type approval to narrow down the trim and wheel size. "
+        "Any size noted at an MOT was read from a tyre on this vehicle, so prefer it, newest first, unless it cannot fit this model. "
+        "Any partial factory data is correct, so only give sizes that agree with it. Give your single best guess first, "
         "then up to 3 other sizes this model was also supplied with, most likely first. "
         "Write sizes like 205/55R16, or 215/65R16C for commercial van tyres. Only include 'rear' when the rear size differs from the front. "
         "If you do not recognise this vehicle, return an empty list rather than guessing. "
@@ -1236,6 +1290,7 @@ def lookup_vehicle(payload, requester=request_upstream_json):
     # Never pay for an answer that is likely to arrive after the browser gives up.
     if vdg_key and LOOKUP_BUDGET_SECONDS - (time.monotonic() - started) >= UPSTREAM_TIMEOUT_SECONDS:
         tyres = lookup_fitments(registration, vdg_key, requester)
+    partial = tyres.get("partial")
     if tyres.get("fitments"):
         tyre_details = fitment_details(tyres["fitments"])
     else:
@@ -1246,6 +1301,8 @@ def lookup_vehicle(payload, requester=request_upstream_json):
                 "make": vehicle.get("make"),
                 "model": vehicle.get("model"),
                 "year": vehicle.get("yearOfManufacture"),
+                "motSizes": mot_tyre_sizes(mot),
+                "partial": partial,
                 **{
                     name: dvla_payload.get(source)
                     for name, source in (
@@ -1265,6 +1322,8 @@ def lookup_vehicle(payload, requester=request_upstream_json):
         )
         if suggested:
             tyres = {"fitments": suggested, "estimated": True}
+        elif partial:
+            tyres = {"fitments": []}
         tyre_details = estimate_details(suggested)
     # Listed first because the browser truncates long detail lists.
     details = tyre_details + details

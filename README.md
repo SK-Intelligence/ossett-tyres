@@ -139,8 +139,9 @@ It reports JavaScript errors, broken images and internal links, duplicate IDs, a
   OpenAI-compatible API serving open models (Hugging Face router, Groq,
   OpenRouter, or a self-hosted Ollama with HTTPS): `LLM_BASE_URL` (e.g.
   `https://router.huggingface.co/v1`), `LLM_API_KEY`, `LLM_MODEL`; or Gemini:
-  `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Suggestions use make, model,
-  year, engine and fuel, are validated as real tyre sizes, labelled as
+  `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Suggestions use the
+  DVLA facts, the MOT model, tyre sizes testers wrote in MOT notes and any partial
+  VDG measurements. They are validated as real tyre sizes, labelled as
   estimates and cached.
 - `WEB3FORMS_ACCESS_KEY` supplies the browser-safe Web3Forms public access key
   used for standalone tyre-enquiry email delivery.
