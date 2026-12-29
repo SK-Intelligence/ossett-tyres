@@ -134,6 +134,14 @@ It reports JavaScript errors, broken images and internal links, duplicate IDs, a
 - `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_SCOPE`, `MOT_TOKEN_URL`
   configure the DVSA MOT History API (model, MOT history and advisories). When
   unset, lookups still work and simply omit MOT data.
+- AI tyre-size suggestions (optional fallback, used only when VDG returns no
+  sizes). Either an
+  OpenAI-compatible API serving open models (Hugging Face router, Groq,
+  OpenRouter, or a self-hosted Ollama with HTTPS): `LLM_BASE_URL` (e.g.
+  `https://router.huggingface.co/v1`), `LLM_API_KEY`, `LLM_MODEL`; or Gemini:
+  `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Suggestions use make, model,
+  year, engine and fuel, are validated as real tyre sizes, labelled as
+  estimates and cached.
 - `WEB3FORMS_ACCESS_KEY` supplies the browser-safe Web3Forms public access key
   used for standalone tyre-enquiry email delivery.
 - `OSSETT_CONTACT_EMAIL` changes the general-enquiry email address.

@@ -506,74 +506,58 @@
   function tyreEnquiryPage(path) {
     const main = `<section class="enquiry-masthead dark-section">
       <div class="content-shell enquiry-masthead-layout">
-        <div><p class="eyebrow">Tyre availability enquiry</p><h1>Tell us exactly<br />what you need.</h1></div>
-        <div class="enquiry-masthead-copy"><p>Check your vehicle, add your tyre sizes if you know them and send the workshop one complete request. We’ll come back to you with availability and pricing.</p><ul><li>No payment is taken</li><li>Fitment checked by the workshop</li><li>Budget through to premium options</li></ul></div>
+        <div><p class="eyebrow">Tyre availability enquiry</p><h1>Find your tyres.</h1></div>
+        <div class="enquiry-masthead-copy"><p>Enter your registration and we’ll fill in your tyre size. Check it, send it, and we’ll call you with prices.</p></div>
       </div>
     </section>
     <section class="enquiry-workbench content-shell" aria-labelledby="enquiry-form-title">
-      <aside class="enquiry-progress" aria-label="Enquiry progress">
-        <p class="eyebrow">Workshop job card</p>
-        <ol>
-          <li class="is-current" data-enquiry-progress="1" aria-current="step"><span>01</span><strong>Vehicle</strong><small>Your details and registration</small></li>
-          <li data-enquiry-progress="2"><span>02</span><strong>Tyres</strong><small>Sizes, quantity and preferences</small></li>
-          <li data-enquiry-progress="3"><span>03</span><strong>Send</strong><small>Contact details and notes</small></li>
-        </ol>
-        <p class="enquiry-progress-note">This is an enquiry, not an order. Ossett Tyres will confirm fitment, stock and price before any work is booked.</p>
-      </aside>
       <form class="enquiry-form panel" data-enquiry-form novalidate>
         <input type="hidden" name="requestId" />
         <label class="enquiry-honeypot" aria-hidden="true">Website<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
 
         <fieldset class="enquiry-step" data-enquiry-step="1">
-          <legend><span>Step 1</span></legend><h2 id="enquiry-form-title">Find your vehicle</h2>
-          <p class="enquiry-step-intro">Start with your contact details and registration so we can find the vehicle.</p>
+          <legend><span>Step 1 of 2</span></legend><h2 id="enquiry-form-title">Your vehicle</h2>
           <div class="enquiry-grid enquiry-grid-two">
-            <label>Full name<input name="name" type="text" autocomplete="name" maxlength="80" placeholder="Your full name…" required /></label>
-            <label>Phone number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="32" placeholder="07xxx xxxxxx…" required /></label>
+            <label class="enquiry-registration">Registration<input class="registration-input" name="registration" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="AB12 CDE" required /></label>
+            <label>Name<input name="name" type="text" autocomplete="name" maxlength="80" required /></label>
+            <label>Phone number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="32" required /></label>
           </div>
-          <div class="enquiry-registration-row">
-            <label>Registration<input class="registration-input" name="registration" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="AB12 CDE…" required /></label>
-            <button class="button button-dark enquiry-lookup" type="button" data-enquiry-lookup><span>Find vehicle</span></button>
-          </div>
+          <button class="button button-dark enquiry-lookup" type="button" data-enquiry-lookup><span>Find my tyres</span></button>
           <p class="form-status enquiry-lookup-status" data-enquiry-lookup-status role="status" aria-live="polite"></p>
           <button class="enquiry-manual-link" type="button" data-enquiry-manual hidden>Continue without the lookup</button>
         </fieldset>
 
         <fieldset class="enquiry-step" data-enquiry-step="2" hidden disabled>
-          <legend><span>Step 2</span></legend><h2>Choose tyre details</h2>
+          <legend><span>Step 2 of 2</span></legend><h2>Check and send</h2>
           <div class="vehicle-confirmation" data-enquiry-vehicle-summary role="status"></div>
-          <div class="enquiry-factory-sizes" data-enquiry-factory-sizes hidden></div>
-          <p class="enquiry-step-intro" data-enquiry-fitment-note>Choose a suggested size or enter the size printed on your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.</p>
-          <div class="tyre-axle-grid">
-            <section class="tyre-axle" aria-labelledby="front-tyre-heading">
-              <div class="tyre-axle-heading"><span>Front axle</span><h3 id="front-tyre-heading">Front tyres</h3></div>
-              <label>Suggested size<select name="frontTyreSelect" data-enquiry-front-select><option value="">Not sure / enter manually below</option></select></label>
-              <label>Manual tyre size<input name="frontTyreManual" inputmode="text" autocomplete="off" maxlength="32" placeholder="e.g. 225/40 R18…" /></label>
-              <label>Quantity<input name="frontQuantity" type="number" inputmode="numeric" autocomplete="off" min="0" max="4" step="1" value="0" required /></label>
-            </section>
-            <section class="tyre-axle" aria-labelledby="rear-tyre-heading">
-              <div class="tyre-axle-heading"><span>Rear axle</span><h3 id="rear-tyre-heading">Rear tyres</h3></div>
-              <label>Suggested size<select name="rearTyreSelect" data-enquiry-rear-select><option value="">Not sure / enter manually below</option></select></label>
-              <label>Manual tyre size<input name="rearTyreManual" inputmode="text" autocomplete="off" maxlength="32" placeholder="e.g. 245/35 R18…" /></label>
-              <label>Quantity<input name="rearQuantity" type="number" inputmode="numeric" autocomplete="off" min="0" max="4" step="1" value="0" required /></label>
-            </section>
-          </div>
-          <div class="enquiry-grid enquiry-grid-two enquiry-preferences">
-            <label>Budget range<select name="budgetTier"><option value="">Any</option><option>Budget</option><option>Mid-range</option><option>Premium</option></select></label>
-            <div class="brand-choice"><label>Preferred tyre brand<select name="preferredBrand" data-enquiry-brand>${enquiryBrandOptions()}</select></label><label data-enquiry-brand-other hidden>Other brand<input name="otherBrand" autocomplete="off" maxlength="60" placeholder="e.g. Falken or Kumho…" disabled /></label></div>
-          </div>
-          <details class="tyre-size-guide"><summary>How to read a tyre size</summary><p><strong>225/40 R18</strong> means a 225mm width, a sidewall height equal to 40% of that width, radial construction, and an 18-inch wheel diameter.</p></details>
-        </fieldset>
-
-        <fieldset class="enquiry-step" data-enquiry-step="3" hidden disabled>
-          <legend><span>Step 3</span></legend><h2>Send your enquiry</h2>
-          <p class="enquiry-step-intro">Add an email address and any fitting preferences. Ossett Tyres will use these details to review and respond to this enquiry.</p>
-          <label>Email address<input name="email" type="email" autocomplete="email" spellcheck="false" maxlength="254" placeholder="you@example.com…" required /></label>
-          <label>Notes <span class="label-note">Optional</span><textarea name="notes" rows="4" autocomplete="off" maxlength="1000" placeholder="Preferred fitting day, time or anything else we should know…"></textarea></label>
-          <p class="enquiry-safety-note">Not sure of your tyre size or how many you need? No problem — send the enquiry anyway and we'll work it out from your registration.</p>
-          <p class="enquiry-privacy">Your contact and vehicle details are sent to Ossett Tyres through Web3Forms so we can answer this enquiry. <a href="https://web3forms.com/privacy" target="_blank" rel="noopener noreferrer" aria-label="Read the Web3Forms privacy policy (opens in a new tab)">Read the Web3Forms privacy policy</a>.</p>
-          <button class="button button-primary enquiry-send" type="submit"><span>Send tyre enquiry</span></button>
+          <section class="size-card" aria-labelledby="size-card-title">
+            <div class="size-card-head">
+              <div><h3 id="size-card-title">Tyre size</h3><p class="size-card-value" data-size-value></p><p class="size-card-meta"><span class="size-badge" data-size-badge hidden></span><span data-size-extra></span></p></div>
+              <button class="size-edit" type="button" data-size-edit aria-expanded="false" aria-controls="size-editor">Change size</button>
+            </div>
+            <p class="result-hint" data-size-note></p>
+            <div class="size-editor" id="size-editor" data-size-editor hidden>
+              <div class="size-chips" data-size-options role="group" aria-label="Other sizes for this vehicle"></div>
+              <div class="enquiry-grid enquiry-grid-two">
+                <label>Front size<input name="frontTyreSize" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="e.g. 225/40 R18" /></label>
+                <label>Rear size<input name="rearTyreSize" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="e.g. 225/40 R18" /></label>
+              </div>
+            </div>
+          </section>
+          <fieldset class="quantity-choice"><legend>Which tyres do you need?</legend>
+            <div class="quantity-options">${[["2,2", "All 4"], ["2,0", "2 front"], ["0,2", "2 rear"], ["1,0", "1 front"], ["0,1", "1 rear"], ["0,0", "Not sure"]].map(([value, label]) => `<label><input type="radio" name="quantity" value="${value}"${value === "0,0" ? " checked" : ""} /><span>${label}</span></label>`).join("")}</div>
+          </fieldset>
+          <details class="enquiry-extras"><summary>Add brand, budget or a note <span class="label-note">(optional)</span></summary>
+            <div class="enquiry-grid enquiry-grid-two">
+              <label>Budget<select name="budgetTier"><option value="">Any</option><option>Budget</option><option>Mid-range</option><option>Premium</option></select></label>
+              <div class="brand-choice"><label>Brand<select name="preferredBrand" data-enquiry-brand>${enquiryBrandOptions()}</select></label><label data-enquiry-brand-other hidden>Other brand<input name="otherBrand" autocomplete="off" maxlength="60" placeholder="e.g. Falken" disabled /></label></div>
+              <label class="enquiry-wide">Email<input name="email" type="email" autocomplete="email" spellcheck="false" maxlength="254" /></label>
+              <label class="enquiry-wide">Note<textarea name="notes" rows="2" autocomplete="off" maxlength="1000" placeholder="Best day or time, or anything else"></textarea></label>
+            </div>
+          </details>
+          <button class="button button-primary enquiry-send" type="submit"><span>Send enquiry</span></button>
           <div class="form-status enquiry-submit-status" data-enquiry-submit-status role="status" aria-live="polite"></div>
+          <p class="enquiry-privacy">This is an enquiry, not an order. Your details are sent to Ossett Tyres through Web3Forms (<a href="https://web3forms.com/privacy" target="_blank" rel="noopener noreferrer" aria-label="Web3Forms privacy policy (opens in a new tab)">privacy policy</a>).</p>
         </fieldset>
       </form>
     </section>
@@ -1096,7 +1080,15 @@
     const tyreLookupForm = document.querySelector("[data-tyre-form]");
     tyreLookupForm?.addEventListener("submit", submitTyreForm);
     tyreLookupForm?.querySelectorAll("input").forEach((input) => {
-      input.addEventListener("input", () => input.setCustomValidity(""));
+      input.addEventListener("input", () => {
+        input.setCustomValidity("");
+        // Changed details make a size question that is still open out of date.
+        const status = tyreLookupForm.querySelector("[data-tyre-status]");
+        if (!status.classList.contains("is-choosing")) return;
+        status.className = "form-status";
+        status.replaceChildren();
+        tyreLookupForm.querySelector(".tyre-submit").hidden = false;
+      });
     });
     document.querySelectorAll(".registration-input").forEach((input) => {
       input.addEventListener("input", () => {
@@ -1129,8 +1121,12 @@
     const submitButton = form.querySelector(".enquiry-send");
     const registrationInput = form.elements.namedItem("registration");
     const requestIdInput = form.elements.namedItem("requestId");
-    const frontSelect = form.elements.namedItem("frontTyreSelect");
-    const rearSelect = form.elements.namedItem("rearTyreSelect");
+    const frontInput = form.elements.namedItem("frontTyreSize");
+    const rearInput = form.elements.namedItem("rearTyreSize");
+    const sizeEditor = form.querySelector("[data-size-editor]");
+    const sizeEdit = form.querySelector("[data-size-edit]");
+    const sizeBadge = form.querySelector("[data-size-badge]");
+    const sizeOptionsBox = form.querySelector("[data-size-options]");
     const brandSelect = form.elements.namedItem("preferredBrand");
     const tierSelect = form.elements.namedItem("budgetTier");
     const brandOtherWrap = form.querySelector("[data-enquiry-brand-other]");
@@ -1139,6 +1135,10 @@
     let vehicle = null;
     let lookupRegistration = "";
     let lookupSequence = 0;
+    let sizeOptions = [];
+    let prefilled = null;
+    let rearFollowsFront = true;
+    let submitSequence = 0;
 
     try {
       requestIdInput.value = tyreEnquiryApi.createRequestId();
@@ -1149,66 +1149,140 @@
       return;
     }
 
-    const setProgress = (stage) => {
-      document.querySelectorAll("[data-enquiry-progress]").forEach((item) => {
-        const itemStage = Number(item.dataset.enquiryProgress);
-        item.classList.toggle("is-complete", itemStage < stage);
-        item.classList.toggle("is-current", itemStage === stage);
-        if (itemStage === stage) item.setAttribute("aria-current", "step");
-        else item.removeAttribute("aria-current");
+    const setEditorOpen = (open) => {
+      sizeEditor.hidden = !open;
+      sizeEdit.textContent = open ? "Done" : "Change size";
+      sizeEdit.setAttribute("aria-expanded", String(open));
+    };
+
+    // The standard way to write a size, or the raw text while it is not one yet.
+    const sizeText = (input) => tyreEnquiryApi.normalizeTyreSize(input.value) || input.value.trim();
+    const isUnreadable = (input) => Boolean(input.value.trim()) && !tyreEnquiryApi.normalizeTyreSize(input.value);
+    const matches = (option) => Boolean(option)
+      && sizeText(frontInput) === option.front && sizeText(rearInput) === option.rear;
+
+    // The two size inputs are the only source of truth; this redraws what sits around them.
+    const refreshSize = () => {
+      const front = sizeText(frontInput);
+      const rear = sizeText(rearInput);
+      const blank = !front && !rear;
+      const unreadable = isUnreadable(frontInput) || isUnreadable(rearInput);
+      const option = sizeOptions.find(matches);
+      const lines = unreadable
+        ? ["Enter your size"]
+        : blank
+        ? [sizeOptions.length && !prefilled ? "Choose your size" : "Not sure yet"]
+        : front === rear ? [front] : [front && `Front ${front}`, rear && `Rear ${rear}`].filter(Boolean);
+      form.querySelector("[data-size-value]").replaceChildren(...lines.map((line) => el("span", "", line)));
+      sizeBadge.hidden = blank || unreadable;
+      sizeBadge.textContent = option ? (option.estimated ? "AI estimate" : option.fit) : "Your size";
+      sizeBadge.classList.toggle("is-estimate", Boolean(option && option.estimated));
+      form.querySelector("[data-size-extra]").textContent = option ? option.extra : "";
+      // The explanation describes the size we filled in, so it goes once the customer changes it.
+      form.querySelector("[data-size-note]").textContent = unreadable
+        ? "Sizes look like 225/40R18. You'll find yours printed on the side of the tyre."
+        : matches(prefilled) || (blank && !prefilled)
+        ? sizeNote(sizeOptions, prefilled)
+        : blank
+          ? "No problem, we'll work out the size with you."
+          : "We'll use the size you've chosen. Please check it against your tyre sidewall.";
+      sizeOptionsBox.querySelectorAll("button").forEach((button, index) => {
+        button.setAttribute("aria-pressed", String(matches(sizeOptions[index])));
       });
     };
 
-    const showDetailSteps = () => {
-      for (const step of steps.slice(1)) {
-        step.hidden = false;
-        step.disabled = false;
+    const setSize = (option) => {
+      frontInput.removeAttribute("aria-invalid");
+      rearInput.removeAttribute("aria-invalid");
+      frontInput.value = option ? option.front : "";
+      rearInput.value = option ? option.rear : "";
+      rearFollowsFront = frontInput.value === rearInput.value;
+      refreshSize();
+    };
+
+    const showSizes = (fitment) => {
+      sizeOptions = fitmentOptions(fitment);
+      prefilled = defaultOption(sizeOptions);
+      sizeOptionsBox.replaceChildren(...(sizeOptions.length > 1 ? sizeOptions : []).map((option) => {
+        const button = fillSizeChip(el("button", "size-chip size-pick"), option);
+        button.type = "button";
+        button.addEventListener("click", () => setSize(option));
+        return button;
+      }));
+      sizeOptionsBox.hidden = sizeOptions.length < 2;
+      setSize(prefilled);
+      // Nothing to check means nothing to edit, so go straight to the inputs.
+      setEditorOpen(!prefilled);
+      sizeEdit.hidden = !prefilled;
+    };
+
+    const sizeSource = () => {
+      if (!frontInput.value.trim() && !rearInput.value.trim()) return "";
+      const option = sizeOptions.find(matches);
+      if (!option) return "Typed by the customer";
+      const unchanged = option === prefilled;
+      if (option.estimated) {
+        return `AI ESTIMATE, ${unchanged ? "not changed by the customer" : "picked by the customer from the AI suggestions"}. Check before ordering`;
       }
-      setProgress(2);
+      return unchanged ? "Filled in from factory data, not changed by the customer" : "Factory option picked by the customer";
+    };
+
+    const setStepTwo = (visible) => {
+      steps[1].hidden = !visible;
+      steps[1].disabled = !visible;
     };
 
     const resetDetailSteps = () => {
       vehicle = null;
-      const factorySizesBox = form.querySelector("[data-enquiry-factory-sizes]");
-      if (factorySizesBox) {
-        factorySizesBox.replaceChildren();
-        factorySizesBox.hidden = true;
-      }
       lookupRegistration = "";
-      setSelectOptions(frontSelect, {});
-      setSelectOptions(rearSelect, {});
-      form.elements.namedItem("frontTyreManual").value = "";
-      form.elements.namedItem("rearTyreManual").value = "";
-      form.elements.namedItem("frontQuantity").value = "0";
-      form.elements.namedItem("rearQuantity").value = "0";
+      showSizes(null);
+      form.querySelector('[name="quantity"][value="0,0"]').checked = true;
       tierSelect.value = "";
       brandSelect.innerHTML = enquiryBrandOptions();
       brandOtherWrap.hidden = true;
       brandOtherInput.disabled = true;
       brandOtherInput.value = "";
-      for (const step of steps.slice(1)) {
-        step.hidden = true;
-        step.disabled = true;
-      }
+      setStepTwo(false);
       lookupStatus.className = "form-status enquiry-lookup-status";
       lookupStatus.textContent = "";
       manualButton.hidden = true;
+      lookupButton.hidden = false;
       submitStatus.className = "form-status enquiry-submit-status";
       submitStatus.textContent = "";
-      setProgress(1);
+      // A different vehicle is a new enquiry, whatever happened to the last one.
+      submitSequence += 1;
+      requestIdInput.value = tyreEnquiryApi.createRequestId();
+      submitButton.disabled = false;
+      submitButton.classList.remove("is-loading");
     };
 
-    const setSelectOptions = (select, choices) => {
-      select.replaceChildren(new Option("Not sure / enter manually below", ""));
-      Object.entries(choices).forEach(([value, label]) => select.add(new Option(`${value} — ${label}`, value)));
-    };
+    sizeEdit.addEventListener("click", () => {
+      setEditorOpen(sizeEditor.hidden);
+      if (!sizeEditor.hidden) (sizeOptionsBox.querySelector("button") || frontInput).focus();
+    });
+    [frontInput, rearInput].forEach((input) => {
+      input.addEventListener("focus", () => input.select());
+      input.addEventListener("input", () => {
+        input.setCustomValidity("");
+        input.removeAttribute("aria-invalid");
+      });
+      input.addEventListener("change", () => {
+        input.value = sizeText(input);
+        if (rearFollowsFront) rearInput.value = frontInput.value;
+        if (isUnreadable(input)) input.setAttribute("aria-invalid", "true");
+        refreshSize();
+      });
+    });
+    frontInput.addEventListener("input", () => {
+      if (rearFollowsFront) rearInput.value = frontInput.value;
+      refreshSize();
+    });
+    rearInput.addEventListener("input", () => {
+      rearFollowsFront = rearInput.value === frontInput.value;
+      refreshSize();
+    });
 
     const showVehicle = (result, registration, manual = false) => {
-      const parts = manual
-        ? [registration, "Vehicle details entered manually"]
-        : [registration, result.vehicle.make, result.vehicle.colour, result.vehicle.year]
-          .filter((value) => value !== null && value !== "")
-          .map(String);
       vehicle = manual
         ? { make: "", colour: "", year: "", details: [] }
         : {
@@ -1217,6 +1291,10 @@
           colour: result.vehicle.colour == null ? "" : String(result.vehicle.colour),
           year: result.vehicle.year == null ? "" : String(result.vehicle.year),
         };
+      // Looking up the same vehicle again must not undo a size the customer entered.
+      const kept = registration === lookupRegistration && !matches(prefilled) && (frontInput.value || rearInput.value)
+        ? { front: frontInput.value, rear: rearInput.value }
+        : null;
       lookupRegistration = registration;
       const summary = form.querySelector("[data-enquiry-vehicle-summary]");
       summary.replaceChildren(
@@ -1226,29 +1304,25 @@
       );
       summary.tabIndex = -1;
 
-      const factorySizes = form.querySelector("[data-enquiry-factory-sizes]");
-      const factoryOptions = manual ? [] : fitmentOptions(result.fitment);
-      factorySizes.replaceChildren(...(factoryOptions.length ? [factorySizesBlock(factoryOptions)] : []));
-      factorySizes.hidden = !factoryOptions.length;
-      setSelectOptions(frontSelect, manual ? {} : axleChoices(result.fitment, "front"));
-      setSelectOptions(rearSelect, manual ? {} : axleChoices(result.fitment, "rear"));
-
-      const fitmentNote = form.querySelector("[data-enquiry-fitment-note]");
-      if (manual) {
-        fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
-      } else if (result.fitment.status === "available") {
-        fitmentNote.textContent = "Pick a suggested size below if it matches your tyre sidewall. Not sure? That's fine — leave it blank and we'll sort it out for you.";
-      } else {
-        fitmentNote.textContent = "Enter the sizes printed on the tyre sidewall if you know them. Not sure? That's fine — leave it blank and we'll sort it out for you.";
-      }
-      showDetailSteps();
+      showSizes(manual ? null : result.fitment);
+      if (kept) setSize(kept);
+      setStepTwo(true);
+      lookupButton.hidden = !manual;
       lookupStatus.className = "form-status enquiry-lookup-status is-success";
-      lookupStatus.textContent = manual ? "Continue with the tyre details below." : "Vehicle found. Check the details below.";
+      lookupStatus.textContent = manual
+        ? "Continue below."
+        : !sizeOptions.length
+        ? "Found your vehicle, but not its tyre size."
+        : !prefilled
+        ? "Found your vehicle. Pick your tyre size below."
+        : prefilled.estimated
+        ? `Found your vehicle. We've estimated the size as ${prefilled.text}, so please check it.`
+        : `Found your vehicle. Its tyre size is ${prefilled.text}.`;
       manualButton.hidden = true;
       summary.focus({ preventScroll: true });
-      summary.scrollIntoView({
+      steps[1].scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "center",
+        block: "start",
       });
     };
 
@@ -1331,6 +1405,13 @@
       }
     });
 
+    // Enter (or "Go" on a phone keyboard) in step 1 should look the vehicle up.
+    steps[0].addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+      event.preventDefault();
+      if (!lookupButton.hidden) lookupButton.click();
+    });
+
     manualButton.addEventListener("click", () => {
       try {
         const values = tyreApi.normalizeLookupInput({
@@ -1378,10 +1459,6 @@
       else brandOtherInput.value = "";
     });
 
-    steps.slice(1).forEach((step) => {
-      step.addEventListener("focusin", () => setProgress(Number(step.dataset.enquiryStep)));
-    });
-
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       form.querySelectorAll("input, select, textarea").forEach((field) => field.setCustomValidity(""));
@@ -1393,6 +1470,8 @@
         });
         return;
       }
+      const invalid = form.querySelector(":invalid:not(fieldset)");
+      if (invalid && invalid.closest("details")) invalid.closest("details").open = true;
       if (!form.reportValidity()) return;
       if (!tyreEnquiryClient) {
         submitStatus.className = "form-status enquiry-submit-status is-error";
@@ -1402,8 +1481,7 @@
         return;
       }
 
-      const frontManual = form.elements.namedItem("frontTyreManual").value;
-      const rearManual = form.elements.namedItem("rearTyreManual").value;
+      const [frontQuantity, rearQuantity] = form.elements.namedItem("quantity").value.split(",");
       const preferredBrand = brandSelect.value === "Other"
         ? brandOtherInput.value
         : brandSelect.value;
@@ -1417,10 +1495,11 @@
         vehicleColour: vehicle.colour,
         vehicleYear: vehicle.year,
         vehicleDetails: vehicle.details || [],
-        frontTyreSize: frontManual.trim() || frontSelect.value,
-        rearTyreSize: rearManual.trim() || rearSelect.value,
-        frontQuantity: form.elements.namedItem("frontQuantity").value,
-        rearQuantity: form.elements.namedItem("rearQuantity").value,
+        frontTyreSize: frontInput.value,
+        rearTyreSize: rearInput.value,
+        sizeSource: sizeSource(),
+        frontQuantity,
+        rearQuantity,
         budgetTier: tierSelect.value,
         preferredBrand,
         notes: form.elements.namedItem("notes").value,
@@ -1431,12 +1510,10 @@
       try {
         normalized = tyreEnquiryApi.normalizeEnquiryInput(input);
       } catch (error) {
-        const fieldMap = {
-          frontTyreSize: frontManual.trim() ? form.elements.namedItem("frontTyreManual") : frontSelect,
-          rearTyreSize: rearManual.trim() ? form.elements.namedItem("rearTyreManual") : rearSelect,
-          preferredBrand: brandOtherInput,
-        };
-        const field = fieldMap[error.field] || form.elements.namedItem(error.field);
+        const field = form.elements.namedItem(error.field);
+        // A field must be visible before the browser can point at it.
+        if (field === frontInput || field === rearInput) setEditorOpen(true);
+        if (field && field.closest && field.closest("details")) field.closest("details").open = true;
         if (field && typeof field.setCustomValidity === "function") {
           field.setCustomValidity(error.message);
           field.reportValidity();
@@ -1447,30 +1524,38 @@
         return;
       }
 
+      const sequence = ++submitSequence;
       submitButton.disabled = true;
       submitButton.classList.add("is-loading");
       submitStatus.className = "form-status enquiry-submit-status";
       submitStatus.textContent = "Sending your enquiry…";
       try {
         await tyreEnquiryClient.submit(normalized);
+        if (sequence !== submitSequence) return;
         form.dataset.enquirySubmitted = "true";
         submitStatus.className = "form-status enquiry-submit-status is-success has-result";
         submitStatus.replaceChildren(
           sentConfirmation("Enquiry sent", "Thanks — the Ossett Tyres team will contact you about availability and pricing."),
         );
-        setProgress(4);
       } catch (error) {
+        if (sequence !== submitSequence) return;
         submitStatus.className = "form-status enquiry-submit-status is-error";
         if (error && error.code === "TIMEOUT") {
           submitStatus.textContent = "The request timed out and may have been delivered. Call the workshop before sending it again.";
         } else if (error && error.code === "RATE_LIMIT") {
           submitStatus.textContent = "This enquiry was already sent or too many requests were made. Please wait before trying again.";
         } else {
-          submitStatus.textContent = "The enquiry could not be delivered. Please call or message the workshop.";
+          submitStatus.replaceChildren(
+            document.createTextNode("The enquiry could not be delivered. Please "),
+            contactLink("phone", `call ${config.phone}`),
+            document.createTextNode(" or "),
+            contactLink("whatsapp", "message us on WhatsApp"),
+            document.createTextNode("."),
+          );
         }
         submitButton.disabled = false;
       } finally {
-        submitButton.classList.remove("is-loading");
+        if (sequence === submitSequence) submitButton.classList.remove("is-loading");
       }
     });
   }
@@ -1669,6 +1754,8 @@
     link.textContent = label;
     if (type === "phone") {
       link.href = `tel:${phoneHref}`;
+    } else if (type === "whatsapp") {
+      Object.assign(link, { href: `https://wa.me/${whatsappNumber}`, target: "_blank", rel: "noreferrer" });
     }
     return link;
   }
@@ -1694,6 +1781,8 @@
     return String(rating).startsWith("C") ? `${size}${rating}` : [size, rating].filter(Boolean).join(" ");
   }
 
+  const LIKELIHOOD_WORDS = { high: "Likely", medium: "Possible", low: "Less likely" };
+
   // One entry per factory fitment, so staggered front/rear sizes stay together.
   function fitmentOptions(fitment) {
     const options = [];
@@ -1704,29 +1793,40 @@
         ? front
         : [front && `${front} front`, rear && `${rear} rear`].filter(Boolean).join(" / ");
       if (options.some((option) => option.text === text && option.runFlat === pair.runFlat)) continue;
+      const estimated = Boolean(fitment.estimated || pair.likelihood);
       const { frontPsi, rearPsi } = pair;
       const pressure = frontPsi && rearPsi
         ? frontPsi === rearPsi ? `${frontPsi} psi` : `${frontPsi} psi front, ${rearPsi} psi rear`
         : "";
       options.push({
         text,
+        front,
+        rear,
+        estimated,
         runFlat: pair.runFlat,
         standard: pair.standard,
-        fit: pair.standard ? "Standard fit" : "Optional fit",
+        fit: estimated ? LIKELIHOOD_WORDS[pair.likelihood] || "Possible" : pair.standard ? "Standard fit" : "Optional fit",
         extra: [pair.runFlat ? "Run-flat" : "", pressure].filter(Boolean).join(" · "),
       });
     }
     return options.slice(0, 6);
   }
 
-  // Dropdown choices for one axle ("front" or "rear"), labelled for that axle only.
-  function axleChoices(fitment, axle) {
-    const labels = {};
-    for (const pair of (fitment && fitment.pairs) || []) {
-      const text = tyreText(pair[axle], pair[`${axle}Rating`]);
-      if (text && !labels[text]) labels[text] = pair.standard ? "standard fit" : "optional fit";
+  // The size to fill in: standard fit, best AI estimate, or the only one there is.
+  function defaultOption(options) {
+    const [first] = options;
+    return first && (first.standard || first.estimated || options.length === 1) ? first : null;
+  }
+
+  function sizeNote(options, prefilled) {
+    if (!options.length) return "We couldn't find the size for this vehicle. Enter it from your tyre sidewall, or leave it blank and we'll work it out.";
+    if (!prefilled) return "This vehicle came with more than one size. Pick yours, or leave it blank and we'll work it out.";
+    if (prefilled.estimated) {
+      const how = prefilled.fit === LIKELIHOOD_WORDS.low ? "made a rough guess" : "estimated the size";
+      return `We couldn't find the factory record for this vehicle, so AI has ${how} from its make, model and age. Please check it against your tyre sidewall.`;
     }
-    return labels;
+    if (!prefilled.standard) return "This is the only factory size we found for your vehicle. Please check it against your tyre sidewall.";
+    return "This is the standard factory size for your vehicle. Wheels can be changed, so please check your tyre sidewall.";
   }
 
   function titleCase(value) {
@@ -1752,15 +1852,6 @@
     return chip;
   }
 
-  function factorySizesBlock(options) {
-    const block = el("div", "result-sizes");
-    block.append(el("p", "result-label", options.length > 1 ? "Factory tyre sizes" : "Factory tyre size"));
-    const list = el("ul", "size-chips");
-    options.forEach((option) => list.append(fillSizeChip(el("li", "size-chip"), option)));
-    block.append(list, el("p", "result-hint", "Wheels may have been changed, so please check the size printed on your tyre sidewall."));
-    return block;
-  }
-
   function sentConfirmation(title, message) {
     const box = el("div", "result-sent");
     box.append(el("p", "result-title", title), el("p", "result-next", message));
@@ -1775,6 +1866,7 @@
           .join(" · ")
       : "";
     const sizes = result && result.fitment.status === "available" ? fitmentOptions(result.fitment) : [];
+    const preselected = defaultOption(sizes);
     const describe = (option) => `${option.text} (${option.fit.toLowerCase()})`;
 
     const send = async (chosen) => {
@@ -1790,8 +1882,8 @@
         `Vehicle: ${vehicle || "Not found by lookup"}`,
         "",
         "TYRES",
-        `Factory sizes: ${sizes.length ? sizes.map(describe).join(", ") : "None available"}`,
-        `Customer selected: ${chosen ? describe(chosen) : sizes.length ? "Not sure" : "Not asked (no factory sizes found)"}`,
+        `${sizes.some((option) => option.estimated) ? "AI ESTIMATED sizes (not factory data)" : "Factory sizes"}: ${sizes.length ? sizes.map(describe).join(", ") : "None available"}`,
+        `Customer selected: ${chosen ? `${describe(chosen)}${chosen === preselected ? " - filled in for them, not changed" : ""}` : sizes.length ? "Not sure" : "Not asked (no sizes found)"}`,
         "Please confirm the size with the customer before ordering.",
         ...(result && result.vehicle.details && result.vehicle.details.length
           ? ["", "DVLA & MOT DETAILS", ...result.vehicle.details.map(([label, value]) => `${label}: ${value}`)]
@@ -1824,29 +1916,39 @@
     }
 
     // Let the customer confirm a size (or say they're not sure) before sending.
+    // The first button is hidden so there is only one way to send.
+    const firstButton = status.closest("form").querySelector(".tyre-submit");
+    firstButton.hidden = true;
     status.className = "form-status has-result is-choosing";
     const chooser = el("fieldset", "size-chooser");
-    chooser.append(el("legend", "result-label", "Which size is on your tyre?"));
+    chooser.append(el("legend", "result-label", "One last check: which size is on your tyre?"));
     const group = `size-${Math.random().toString(36).slice(2, 8)}`;
     const options = el("div", "size-chips");
+    const unsure = { text: "I'm not sure", extra: "We'll work it out" };
     const addOption = (value, option) => {
       const chip = el("label", "size-chip size-option");
       const radio = el("input");
-      Object.assign(radio, { type: "radio", name: group, value, checked: value === "" });
+      Object.assign(radio, { type: "radio", name: group, value, checked: option === (preselected || unsure) });
       chip.append(radio);
       options.append(fillSizeChip(chip, option));
     };
     sizes.forEach((option, index) => addOption(String(index), option));
-    addOption("", { text: "I'm not sure", extra: "We'll work it out" });
-    chooser.append(options, el("p", "result-hint", "Check the size printed on your tyre sidewall. Not sure? Just send — we'll confirm it for you."));
+    addOption("", unsure);
+    chooser.append(options, el("p", "result-hint", sizeNote(sizes, preselected)));
     const confirm = el("button", "button button-dark", "Send enquiry");
     confirm.type = "button";
     confirm.addEventListener("click", async () => {
       confirm.disabled = true;
       const picked = chooser.querySelector(`input[name="${group}"]:checked`);
       await send(picked && picked.value !== "" ? sizes[Number(picked.value)] : null);
+      firstButton.hidden = false;
     });
     status.replaceChildren(vehicleCard(values.registration, result ? result.vehicle : null), chooser, confirm);
+    status.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+    chooser.querySelector("input:checked").focus({ preventScroll: true });
   }
 
   function renderTyreLookupError(status, form, error) {

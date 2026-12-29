@@ -1,5 +1,10 @@
 {
   "framework": null,
+  "functions": {
+    "api/dvla.py": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     {
       "source": "/config.js",

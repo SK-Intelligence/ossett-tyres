@@ -49,6 +49,7 @@ assert.deepEqual(normalized, {
   vehicleDetails: [],
   frontTyreSize: "225/45R17",
   rearTyreSize: "255/40R17",
+  sizeSource: "",
   frontQuantity: 2,
   rearQuantity: 2,
   budgetTier: "Premium",
@@ -62,6 +63,17 @@ assert.equal(enquiry.normalizeTyreSize("215/65 R16C 109/107 T"), "215/65R16C 109
 assert.equal(enquiry.normalizeTyreSize("215/65R16C"), "215/65R16C");
 assert.equal(enquiry.normalizeTyreSize("225/45r17 91v"), "225/45R17 91V");
 assert.equal(enquiry.normalizeTyreSize("225/45R17 <b>"), "");
+for (const typed of ["22540r18", "225 40 18", "2254018", "225/40 R18", "225-40-R18", "225/40r18"]) {
+  assert.equal(enquiry.normalizeTyreSize(typed), "225/40R18", typed);
+}
+assert.equal(enquiry.normalizeTyreSize("22540r18 92y"), "225/40R18 92Y");
+assert.equal(enquiry.normalizeTyreSize("22540"), "");
+assert.equal(enquiry.normalizeTyreSize("07380439443"), "");
+
+// Email is optional, and the email says where the size came from.
+const withoutEmail = enquiry.normalizeEnquiryInput({ ...validInput, email: "", sizeSource: "AI estimate" });
+assert.equal(withoutEmail.email, "");
+assert.equal(withoutEmail.sizeSource, "AI estimate");
 
 // Tyre details are optional.
 assert.doesNotThrow(() => enquiry.normalizeEnquiryInput({

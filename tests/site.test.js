@@ -129,7 +129,7 @@ test("posts the exact lookup request and separates vehicle and fitment data", as
   assert.deepEqual(result.fitment.sizes, ["225/45R17", "255/40R17"]);
   assert.deepEqual(result.fitment.pairs, [{
     front: "225/45R17", rear: "255/40R17", frontRating: "91W", rearRating: "",
-    frontPsi: 35, rearPsi: null, runFlat: false, standard: true,
+    frontPsi: 35, rearPsi: null, runFlat: false, standard: true, likelihood: "",
   }]);
   assert.equal("raw" in result, false);
   assert.equal("raw" in result.vehicle, false);

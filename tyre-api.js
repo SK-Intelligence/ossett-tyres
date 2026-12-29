@@ -329,10 +329,12 @@
         rearPsi: pressureValue(pair.rearPsi),
         runFlat: pair.runFlat === true,
         standard: pair.standard === true,
+        likelihood: ["high", "medium", "low"].includes(pair.likelihood) ? pair.likelihood : "",
       });
     }).filter(Boolean);
     return {
       status: sizes.length ? "available" : "no-sizes",
+      estimated: isRecord(value) && value.estimated === true,
       sizes,
       pairs,
       reason: sizes.length ? "" : "No recognised OE tyre sizes were present in the response.",

@@ -44,7 +44,8 @@
   function normalizeTyreSize(value) {
     const candidate = cleanText(value, 32).toUpperCase();
     if (!candidate || candidate === "N/A") return "";
-    const match = candidate.match(/^(\d{3})\s*\/\s*(\d{2,3})\s*(ZR|R)\s*(\d{2}(?:[.,]5)?)\s*(C(?![A-Z]))?\s*(\d{2,3}(?:\/\d{2,3})?\s*(?:[A-Z][1-8]?|\([WY]\)))?$/);
+    // Separators and the R are optional, so "22540r18" and "225 40 18" both become 225/40R18.
+    const match = candidate.match(/^(\d{3})[\s/.-]*(\d{2}|100)[\s/.-]*(ZR|R)?\s*(\d{2}(?:[.,]5)?)\s*(C(?![A-Z]))?\s*(\d{2,3}(?:\/\d{2,3})?\s*(?:[A-Z][1-8]?|\([WY]\)))?$/);
     if (!match) return "";
     const width = Number(match[1]);
     const profile = Number(match[2]);
@@ -53,7 +54,7 @@
     const rimText = Number.isInteger(rim) ? String(rim) : String(rim);
     // Keep the van "C" and the load/speed rating; both matter when ordering.
     const rating = match[6] ? ` ${match[6].replace(/\s+/g, "")}` : "";
-    return `${width}/${profile}${match[3]}${rimText}${match[5] || ""}${rating}`;
+    return `${width}/${profile}${match[3] || "R"}${rimText}${match[5] || ""}${rating}`;
   }
 
   function integerQuantity(value, field) {
@@ -87,6 +88,7 @@
       .filter(([label, value]) => label && value);
     const frontTyreSize = normalizeTyreSize(input.frontTyreSize);
     const rearTyreSize = normalizeTyreSize(input.rearTyreSize);
+    const sizeSource = cleanText(input.sizeSource, 120);
     const frontQuantity = integerQuantity(input.frontQuantity, "frontQuantity");
     const rearQuantity = integerQuantity(input.rearQuantity, "rearQuantity");
     const budgetTier = cleanText(input.budgetTier, 20);
@@ -113,8 +115,8 @@
         field: "phone",
       });
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new EnquiryError("Enter a valid email address.", {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new EnquiryError("Check the email address, or leave it blank.", {
         code: "INVALID_INPUT",
         field: "email",
       });
@@ -163,6 +165,7 @@
       vehicleDetails,
       frontTyreSize,
       rearTyreSize,
+      sizeSource,
       frontQuantity,
       rearQuantity,
       budgetTier,
@@ -201,6 +204,9 @@
   }
 
   function providerMessage(payload) {
+    // Once one axle has a number, 0 on the other means none, not unknown.
+    const answered = payload.frontQuantity || payload.rearQuantity;
+    const quantity = (value) => (value ? `x${value}` : answered ? "none needed" : "quantity not given");
     const vehicle = [payload.vehicleMake, payload.vehicleColour, payload.vehicleYear]
       .filter(Boolean)
       .join(" · ") || "Vehicle details entered manually";
@@ -210,7 +216,7 @@
       "Customer",
       `Name: ${payload.name}`,
       `Phone: ${payload.phone}`,
-      `Email: ${payload.email}`,
+      `Email: ${payload.email || "Not given"}`,
       "",
       "Vehicle",
       `Registration: ${payload.registration}`,
@@ -223,8 +229,9 @@
       ...(!payload.frontTyreSize && !payload.rearTyreSize && !payload.frontQuantity && !payload.rearQuantity
         ? ["Customer isn't sure of tyre details – please confirm from the registration."]
         : [
-            `Front: ${payload.frontTyreSize || "Not sure"} (x${payload.frontQuantity || "not given"})`,
-            `Rear: ${payload.rearTyreSize || "Not sure"} (x${payload.rearQuantity || "not given"})`,
+            `Front: ${payload.frontTyreSize || "Not sure"} (${quantity(payload.frontQuantity)})`,
+            `Rear: ${payload.rearTyreSize || "Not sure"} (${quantity(payload.rearQuantity)})`,
+            ...(payload.sizeSource ? [`Size: ${payload.sizeSource}`] : []),
           ]),
       `Budget range: ${payload.budgetTier || "Any"}`,
       `Preferred brand: ${payload.preferredBrand}`,
@@ -281,7 +288,7 @@
           access_key: accessKey,
           from_name: "Ossett Tyres website",
           subject: `Tyre enquiry – ${payload.registration} – ${payload.name}`,
-          email: payload.email,
+          ...(payload.email ? { email: payload.email } : {}),
           message: providerMessage(payload),
           botcheck: false,
         };
