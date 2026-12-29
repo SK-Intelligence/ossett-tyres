@@ -117,7 +117,17 @@ TYRE_SIZE_PATTERN = re.compile(
 LOAD_INDEX_PATTERN = re.compile(r"\d{2,3}(?:/\d{2,3})?")
 SPEED_INDEX_PATTERN = re.compile(r"[A-Z][1-8]?|\([WY]\)")
 # MOT testers write sizes loosely: 235/60/18, 235/60 R18 or 215 / 65 R16C.
-MOT_TYRE_SIZE_PATTERN = re.compile(r"\b(\d{3})\s*/\s*(\d{2})\s*/?\s*(?:Z?R)?\s*(\d{2})(C?)\b", re.IGNORECASE)
+MOT_TYRE_SIZE_PATTERN = re.compile(
+    r"\b(\d{2}5)\s?/\s?(\d[05])\s?/?\s?(?:ZR|RF|R)?\s?(\d{2}(?:[.,]5)?)\s?(C?)\b(?![.,]\d)", re.IGNORECASE
+)
+# Testers often write a size down because it is the wrong one, or a spare.
+MOT_WRONG_SIZE_PATTERN = re.compile(
+    r"incorrect|wrong|differ|mismatch|should be|spare|space.?saver|\bnot\b|unsuitable|inappropriate", re.IGNORECASE
+)
+MOT_AXLE_PATTERNS = {
+    "front": re.compile(r"\bfront\b|\b[no]/?s/?f\b", re.IGNORECASE),
+    "rear": re.compile(r"\brear\b|\b[no]/?s/?r\b", re.IGNORECASE),
+}
 COMMERCIAL_TYRE_PATTERN = re.compile(r"R\s*\d{2}(?:\.5)?\s*C\b", re.IGNORECASE)
 VDG_NO_RESULTS = 2
 VDG_PLATE_IN_RETENTION = 21
@@ -576,7 +586,9 @@ def _estimated_axle(value):
 def _vdg_number(value):
     """Format 45 and 45.0 alike; anything non-numeric cannot match a size."""
 
-    return f"{value:g}" if isinstance(value, (int, float)) and not isinstance(value, bool) else ""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 10000:
+        return ""
+    return f"{value:g}"
 
 
 def _tyre_text(size, rating):
@@ -618,6 +630,7 @@ def _vdg_partial(records):
 
     hints = []
     for record in records:
+        kind = "standard" if record.get("IsStandardFitmentForVehicle") is True else "optional"
         for name in ("Front", "Rear"):
             axle = record.get(name)
             tyre = axle.get("Tyre") if isinstance(axle, dict) else None
@@ -632,7 +645,7 @@ def _vdg_partial(records):
                 number = _vdg_number(tyre.get(field))
                 if number and low <= tyre[field] <= high:
                     parts.append(f"{label} {number}")
-            hint = f"{name.lower()} {', '.join(parts)}"
+            hint = f"{kind} {name.lower()} {', '.join(parts)}"
             if parts and hint not in hints:
                 hints.append(hint)
     return hints[:4]
@@ -775,11 +788,13 @@ def sanitize_mot_response(payload):
     if not isinstance(payload, dict):
         return None
     tests = []
-    for test in (payload.get("motTests") or [])[:20]:
+    history = payload.get("motTests")
+    for test in history[:20] if isinstance(history, list) else []:
         if not isinstance(test, dict):
             continue
         defects = []
-        for defect in (test.get("defects") or [])[:30]:
+        noted = test.get("defects")
+        for defect in noted[:30] if isinstance(noted, list) else []:
             if not isinstance(defect, dict):
                 continue
             text = _clean_text(defect.get("text"), 220)
@@ -868,21 +883,29 @@ def mot_details(mot):
 def mot_tyre_sizes(mot):
     """Return tyre sizes testers wrote in MOT notes, newest first, such as 235/60R18 front (2024-05)."""
 
-    sizes = []
-    seen = set()
-    for test in (mot or {}).get("tests") or []:
+    found = {}
+    tests = sorted((mot or {}).get("tests") or [], key=lambda test: test.get("date") or "", reverse=True)
+    for test in tests:
+        date = (test.get("date") or "")[:7]
+        date = date if re.fullmatch(r"[0-9]{4}-[0-9]{2}", date) else ""
         for defect in test.get("defects", []):
-            text = defect["text"].lower()
-            axles = [name for name in ("front", "rear") if name in text]
-            axle = f" {axles[0]}" if len(axles) == 1 else ""
-            for width, aspect, rim, van in MOT_TYRE_SIZE_PATTERN.findall(text):
+            text = defect["text"]
+            if "tyre" not in text.lower() or MOT_WRONG_SIZE_PATTERN.search(text):
+                continue
+            matches = MOT_TYRE_SIZE_PATTERN.findall(text)
+            axles = [name for name, pattern in MOT_AXLE_PATTERNS.items() if pattern.search(text)]
+            # With several sizes or axles in one note, which goes where is a guess.
+            axle = f" {axles[0]}" if len(axles) == 1 and len(matches) == 1 else ""
+            for width, aspect, rim, van in matches:
                 size = canonical_tyre_size(f"{width}/{aspect}R{rim}")
-                if not size or int(rim) > 24 or (size, axle) in seen:
+                if not size or float(rim.replace(",", ".")) > 24:
                     continue
-                seen.add((size, axle))
-                date = (test.get("date") or "")[:7]
-                sizes.append(f"{size}{van.upper()}{axle}" + (f" ({date})" if date else ""))
-    return sizes[:4]
+                entry = found.setdefault((size, axle), {"date": date, "van": ""})
+                entry["van"] = entry["van"] or van.upper()
+    return [
+        f"{size}{entry['van']}{axle}" + (f" ({entry['date']})" if entry["date"] else "")
+        for (size, axle), entry in found.items()
+    ][:4]
 
 
 def _vdg_day(now=None):
@@ -1165,7 +1188,7 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
         value = _clean_text(str(facts.get(name))) if facts.get(name) not in (None, "") else None
         if value:
             lines.append(f"{label}: {value[:limit]}")
-    # Both lists are rebuilt from validated numbers, never copied from free text.
+    # Both lists are rebuilt from format-checked numbers, never copied from free text.
     for label, name in (("Tyre sizes noted at MOT, newest first", "motSizes"), ("Partial factory data", "partial")):
         if facts.get(name):
             lines.append(f"{label}: {'; '.join(facts[name])}")
@@ -1178,8 +1201,9 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
         "You are an experienced UK tyre fitter. Using the DVLA and DVSA MOT data below for a UK-registered "
         "vehicle, work out the original-equipment tyre size it most likely has. Use engine size, fuel, CO2, "
         "year and type approval to narrow down the trim and wheel size. "
-        "Any size noted at an MOT was read from a tyre on this vehicle, so prefer it, newest first, unless it cannot fit this model. "
-        "Any partial factory data is correct, so only give sizes that agree with it. Give your single best guess first, "
+        "Sizes noted at an MOT were probably fitted at that date but may be non-standard or misread: treat them as strong "
+        "evidence only if this model was supplied with that size. A size marked front or rear applies to that axle only. "
+        "Each partial factory data entry is one alternative factory fitment, so prefer sizes that agree with one of them. Give your single best guess first, "
         "then up to 3 other sizes this model was also supplied with, most likely first. "
         "Write sizes like 205/55R16, or 215/65R16C for commercial van tyres. Only include 'rear' when the rear size differs from the front. "
         "If you do not recognise this vehicle, return an empty list rather than guessing. "
@@ -1215,6 +1239,9 @@ def suggest_tyre_sizes(facts, requester=request_upstream_json):
     fitments = sorted(fitments, key=lambda pair: LIKELIHOOD_ORDER[pair["likelihood"]])[:4]
     if not fitments:
         return []
+    # VDG data may only be kept until midnight, so estimates built on it are not cached.
+    if facts.get("partial"):
+        return fitments
     with _tyre_suggestion_lock:
         if len(_tyre_suggestion_cache) > 500:
             _tyre_suggestion_cache.clear()
